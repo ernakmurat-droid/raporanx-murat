@@ -484,6 +484,7 @@ style="width:100%; padding:15px;"
       <textarea id="yikimAciklamaInput" rows="2" placeholder="Olumsuz karar ve tespit tutanağı detayları..." style="margin-top:10px; display:none;" list="h_belgeler_yikimAciklama" onfocus="showList(this)"></textarea>
     </div>
 
+  <div data-ziraat-module="belgeler"></div>
     <button class="btn-kaydet module-save" onclick="kaydetVeIsle()">Kaydet</button>
     <button class="btn-geri" onclick="anaMenuyeDon()">GERİ DÖN (ÇIK)</button>
     <div id="taslak" class="taslak" style="display:none;" oncopy="return false"></div>
@@ -2081,5 +2082,6 @@ function closeBelgelerHelp(){
   document.getElementById("belgelerHelpModal").style.display = "none";
 }
 </script>
+  <script src="/ziraat-rapor-girisi.js" defer></script>
 </body>
 </html>

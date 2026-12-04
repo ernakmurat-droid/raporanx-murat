@@ -960,6 +960,7 @@
     </div>
   </div>
 
+  <div data-ziraat-module="emsal"></div>
   <div class="insaat-toggle">
     <input type="checkbox" id="chkinsaat" onchange="toggleInsaat(); finalHesapla();">
     <label for="chkinsaat" style="cursor:pointer;">İnşaat Seviyeli (Mevcut Durum) Değerleme Yap</label>
@@ -1608,6 +1609,7 @@
     finalHesapla();
     emsalFinalMetniniRaporaYaz(report);
     const bulutaKaydedildi = await saveReport(report);
+    if (bulutaKaydedildi) window.dispatchEvent(new Event("ziraat-rapor-guncellendi"));
     alert(
       bulutaKaydedildi
         ? "✅ Emsal listeye işlendi, analiz metni kaydedildi ve buluta mühürlendi."
@@ -2845,5 +2847,6 @@ function closeEmsalHelp(){
   document.getElementById("emsalHelpModal").style.display = "none";
 }
 </script>
+  <script src="/ziraat-rapor-girisi.js" defer></script>
 </body>
 </html>

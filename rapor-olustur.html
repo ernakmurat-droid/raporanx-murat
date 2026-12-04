@@ -382,6 +382,7 @@ body{font-family:'Segoe UI',sans-serif;background:var(--bg);margin:0;color:#2c3e
     <button class="print-btn" onclick="window.print()">📄 Yazdır / PDF Kaydet</button>
 
     <button type="button" class="action-btn" id="btnFuzulTransfer" disabled>Fuzul Ev Aktarımını Hazırla</button>
+    <button type="button" class="action-btn" id="btnZiraatTransfer" disabled>Ziraat Aktarımını Hazırla</button>
 
     <button class="action-btn" id="btnFinalCreate" disabled>🧾 Final Rapor Oluştur (Hak Düş + Kilitle)</button>
 
@@ -1584,6 +1585,12 @@ setStatus(
     transferButton.disabled = false;
     transferButton.onclick = () => {
       location.href = "/fuzul-aktarim.html?rid=" + encodeURIComponent(rid) + "&from=final";
+    };
+
+    const ziraatTransfer = $("btnZiraatTransfer");
+    ziraatTransfer.disabled = false;
+    ziraatTransfer.onclick = () => {
+      location.href = "/fuzul-aktarim.html?bank=ziraat&from=final&rid=" + encodeURIComponent(rid) + "#merkez-bankasi";
     };
 
     $("btnEditText").onclick = ()=>{
