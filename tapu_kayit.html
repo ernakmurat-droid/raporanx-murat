@@ -502,6 +502,7 @@
           { ...reportObj, rid:String(reportObj.rid), updatedAt: new Date().toISOString() },
           { merge:true }
         );
+      window.dispatchEvent(new Event("ziraat-rapor-guncellendi"));
     } catch(e){
       console.warn("cloudSaveReport:", e);
     }
@@ -2071,6 +2072,7 @@ window.takbisDosyalariniSil =
         eskiAlanlar.forEach(k => updates[k]=sil);
         updates.updatedAt=new Date().toISOString(); updates.updatedAtMs=Date.now();
         await db.collection('users').doc(user.uid).collection('reports').doc(String(rid)).update(updates);
+        window.dispatchEvent(new Event("ziraat-rapor-guncellendi"));
       }
     }catch(error){ console.warn('Tapu bulut temizleme:',error); }
     document.getElementById('tarihInput').value=''; document.getElementById('saatInput').value='';

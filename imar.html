@@ -456,6 +456,7 @@ window.addEventListener("unhandledrejection", (e) => {
           { ...reportObj, rid:String(reportObj.rid), updatedAt: firebase.firestore.FieldValue.serverTimestamp() },
           { merge:true }
         );
+      window.dispatchEvent(new Event("ziraat-rapor-guncellendi"));
     }catch(e){
       console.warn("cloudSaveReport:", e);
     }
@@ -719,6 +720,7 @@ async function kaydet() {
         await db.collection("users").doc(user.uid)
           .collection("reports").doc(String(r.rid))
           .set({ ...r, rid:String(r.rid), updatedAt: new Date().toISOString() }, { merge:true });
+        window.dispatchEvent(new Event("ziraat-rapor-guncellendi"));
       }
     }catch(e){
       console.warn("Cloud save failed:", e);
