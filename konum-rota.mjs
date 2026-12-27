@@ -1,4 +1,4 @@
-// RaporanX: optional OpenRouteService directions. API keys remain in memory or opt-in per-user sessionStorage; never in reports.
+// RaporanX: centralized authenticated map services; optional personal connections are per-tab only.
 export const ORS_URL = "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson";
 export const ATTRIBUTION = "Güzergâh kaynağı: © openrouteservice by HeiGIT | Data © OpenStreetMap contributors (https://www.openstreetmap.org/copyright), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); rapor için düzenlenmiştir.";
 export function parsePoint(value) {
@@ -128,6 +128,29 @@ export async function requestRoute(key, origin, destination, signal, fetcher=fet
   }
   return normalizeRoute(await response.json());
 }
+export const CENTRAL_URL="/api/konum-servis";
+async function centralFetch(token, mode, options={}, fetcher=fetch){
+  if(!token)throw Error("RaporanX hesabınızla tekrar giriş yapınız.");
+  const response=await fetcher(CENTRAL_URL+(mode?"?mode="+mode:""),{
+    ...options,cache:"no-store",headers:{Authorization:"Bearer "+token,...options.headers}
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(typeof data.error==="string"?data.error:"Merkezi harita servisi geçici olarak kullanılamıyor.");
+  return data;
+}
+export async function centralStatus(token,fetcher=fetch){
+  const data=await centralFetch(token,"status",{signal:AbortSignal.timeout(10000)},fetcher);
+  return {route:data.route===true,imagery:data.imagery===true};
+}
+export async function centralRoute(token,origin,destination,signal,fetcher=fetch){
+  const result=await centralFetch(token,"",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({coordinates:[[origin.lng,origin.lat],[destination.lng,destination.lat]]}),signal},fetcher);
+  return normalizeRoute(result);
+}
+export async function centralImagery(token,fetcher=fetch){
+  const data=await centralFetch(token,"imagery",{signal:AbortSignal.timeout(15000)},fetcher);
+  if(typeof data.token!=="string"||!data.token.trim())throw Error("Merkezi uydu bağlantısı kullanılamıyor.");
+  return data.token;
+}
 // Per-user, per-tab opt-in. No permanent browser storage.
 export function sessionToken(storage,uid,kind,value) {
   if(!uid)return "";
@@ -162,6 +185,31 @@ function init() {
   let streetLayer,satelliteLayer,satelliteRequest=0;
   const satKey=$("rotaSatelliteKey"), remember=$("rotaRemember"), satRemember=$("rotaSatelliteRemember");
   const uid=()=>window.firebase?.auth()?.currentUser?.uid||"";
+  const authToken=async()=>{const user=window.firebase?.auth()?.currentUser;if(!user)throw Error("RaporanX hesabınızla tekrar giriş yapınız.");return user.getIdToken();};
+  let availability={route:false,imagery:false}, availabilityPromise=null, availabilitySeq=0;
+  function showAvailability(){
+    $("rotaKeySettings").hidden=availability.route;
+    $("rotaSatelliteSettings").hidden=availability.imagery;
+    $("rotaServiceStatus").textContent="Güzergâh: "+(availability.route?"RaporanX bağlantısı hazır":"Merkezi bağlantı henüz ayarlanmadı")+" · Uydu: "+(availability.imagery?"RaporanX bağlantısı hazır":"Merkezi bağlantı henüz ayarlanmadı");
+  }
+  function checkAvailability(){
+    const seq=++availabilitySeq;
+    availability={route:false,imagery:false};
+    $("rotaKeySettings").hidden=true;$("rotaSatelliteSettings").hidden=true;
+    $("rotaServiceStatus").textContent="RaporanX harita bağlantıları kontrol ediliyor…";
+    const pending=(async()=>{
+      try{
+        const data=await centralStatus(await authToken());
+        if(seq!==availabilitySeq||!dialog.open)return;
+        availability=data;showAvailability();
+      }catch{
+        if(seq!==availabilitySeq||!dialog.open)return;
+        showAvailability();$("rotaServiceStatus").textContent="Merkezi bağlantı kontrol edilemedi. Manuel tarif kullanılabilir.";
+      }
+    })();
+    availabilityPromise=pending;
+    pending.finally(()=>{if(availabilityPromise===pending)availabilityPromise=null;});
+  }
   function tabToken(kind,value){
     try{return sessionToken(window.sessionStorage,uid(),kind,value);}catch{return "";}
   }
@@ -182,11 +230,15 @@ function init() {
   async function satellite(){
     if(locked())return;
     if(!map){msg("Önce haritayı açın.");return;}
-    const token=satKey.value.trim();
-    if(!token){$("rotaSatelliteSettings").open=true;satKey.focus();msg("Uydu görüntüsü için ArcGIS Basemap anahtarı gereklidir.");return;}
     const seq=++satelliteRequest;
     msg("Uydu görüntüsü yükleniyor…");
     try{
+      if(availabilityPromise)await availabilityPromise;
+      if(seq!==satelliteRequest||!dialog.open||locked())return;
+      let token=satKey.value.trim();
+      if(availability.imagery)token=await centralImagery(await authToken());
+      if(!token){msg("Merkezi uydu bağlantısı henüz hazır değil. Normal harita kullanılabilir.");return;}
+      if(seq!==satelliteRequest||!dialog.open||locked())return;
       const response=await fetch(IMAGERY_URL+"?"+new URLSearchParams({f:"json",token}),{cache:"no-store",signal:AbortSignal.timeout(15000)});
       if(!response.ok)throw Error("Uydu servisine erişilemedi.");
       const metadata=await response.json();
@@ -198,9 +250,9 @@ function init() {
       streetLayer.remove();satelliteLayer.addTo(map);
       $("rotaStreet").setAttribute("aria-pressed","false");
       $("rotaSatellite").setAttribute("aria-pressed","true");
-      rememberToken(satKey,satRemember,"imagery");
+      if(!availability.imagery)rememberToken(satKey,satRemember,"imagery");
       msg("Uydu görünümü açıldı. Noktalar ve güzergâh korunur.");
-    }catch{if(seq===satelliteRequest){street();msg("Uydu görüntüsü açılamadı; ArcGIS anahtarını ve kullanım iznini kontrol edin. Normal harita kullanılabilir.");}}
+    }catch{if(seq===satelliteRequest){street();msg("Uydu görüntüsü açılamadı. Servis ayarları veya kullanım sınırı kontrol edilmeli; normal harita kullanılabilir.");}}
   }
   const msg=value=>status.textContent=value;
   const locked=()=>open.disabled || $("ulasimTarifi").disabled;
@@ -295,11 +347,13 @@ function init() {
   }
   async function compute(){
     if(controller||locked())return;
+    if(availabilityPromise)await availabilityPromise;
+    if(controller||locked()||!dialog.open)return;
     let a,b;
     try{
       a=parsePoint(origin.value);b=parsePoint(destination.value);
       if(a.lat===b.lat&&a.lng===b.lng)throw new Error("Başlangıç ve taşınmaz noktaları farklı olmalıdır.");
-      if(!key.value.trim()){$("rotaKeySettings").open=true;key.focus();throw new Error("OpenRouteService API anahtarı giriniz veya manuel tarif kullanınız.");}
+      if(!availability.route&&!key.value.trim())throw new Error("Merkezi güzergâh bağlantısı henüz hazır değil; manuel tarif kullanılabilir.");
       if(!consent.checked)throw new Error("Koordinat paylaşım onayı gereklidir.");
     }catch(error){msg(error.message);return;}
     select(null);clearResult();
@@ -309,8 +363,10 @@ function init() {
     const timer=setTimeout(()=>requestController.abort(),25000);
     msg("Araç güzergâhı hesaplanıyor…");
     try{
-      const route=await requestRoute(key.value,a,b,requestController.signal);
-      rememberToken(key,remember,"ors");
+      const route=availability.route
+        ? await centralRoute(await authToken(),a,b,requestController.signal)
+        : await requestRoute(key.value,a,b,requestController.signal);
+      if(!availability.route)rememberToken(key,remember,"ors");
       if(revision!==current||!dialog.open||locked())return;
       const data=makeDraft($("rotaName").value,route);
       if(map){
@@ -334,12 +390,14 @@ function init() {
     if(locked())return;
     dialog.showModal();select(null);
     restore(key,remember,"ors");restore(satKey,satRemember,"imagery");
-    $("rotaKeySettings").open=!key.value;
+    $("rotaKeySettings").open=false;
     $("rotaSatelliteSettings").open=false;
+    checkAvailability();
     startMap();
   });
   $("rotaKapat").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>{
+    availabilitySeq++;availabilityPromise=null;availability={route:false,imagery:false};
     clearResult();select(null);street();key.value="";satKey.value="";consent.checked=false;
     msg("Haritadan iki nokta seçin veya koordinatları elle girin.");
   });
