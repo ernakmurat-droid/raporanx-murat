@@ -162,6 +162,7 @@
 }
 </style>
   <link rel="stylesheet" href="/module-form.css">
+  <link rel="stylesheet" href="./konum-rota.css">
 </head>
 
 <body class="module-konum">
@@ -248,6 +249,7 @@
 </div>
 
 <textarea id="ulasimTarifi" rows="3" placeholder="Taşınmaza ana arter üzerinden ... istikametinden ulaşım sağlanmaktadır."></textarea>
+<button type="button" id="rotaAc" class="rota-button" disabled>Haritadan Ulaşım Tarifi Oluştur</button>
         </div>
 
         <div class="input-item full-width">
@@ -581,7 +583,12 @@
     const yapiTipi = metinVeyaVarsayilan(yapiTipiniDuzenle(vData.v13));
     const gelir = metinVeyaVarsayilan(vData.v14);
     const yakinCevre = metinVeyaVarsayilan(yakinCevreyiDuzenle(vData.yakinCevre));
-    const ulasimTarifi = metinVeyaVarsayilan(vData.ulasimTarifi);
+    const ulasimTarifi = temizMetin(vData.ulasimTarifi);
+    const ulasimCumlesi = ulasimTarifi ? (
+      /^(Taşınmaza|Değerleme konusu|Konu taşınmaza)\s/i.test(ulasimTarifi) || /[.!?]$/.test(ulasimTarifi)
+        ? ulasimTarifi
+        : "Taşınmaza ulaşım " + ulasimTarifi
+    ).replace(/([^.!?])$/, "$1.") + " " : "";
     const ulasimOlanaklari = metinVeyaVarsayilan(vData.ulasimOlanaklari);
     const uavt = metinVeyaVarsayilan(vData.v1);
     const koordinatX = metinVeyaVarsayilan(vData.v2);
@@ -628,7 +635,7 @@ Gerekirse yukarıdaki “Rapor Metin Şablonu” alanından farklı bir şablon 
       metin =
 `KONUMU VE ÇEVRESEL ÖZELLİKLERİ
 
-Değerlemeye konu taşınmaz, ${il} ili, ${ilce} ilçesi, ${mahalle} mahallesi, ${sokak}, No: ${kapiNo}, Kat: ${kat}, Daire: ${daire} posta adresinde yer almaktadır. Taşınmaza ulaşım ${ulasimTarifi} Bölge genel olarak yapı kalitesine bağlı olarak, ${gelir} gelir grubu tarafından tercih edilmekte olup, çevrede ağırlıklı olarak ${yapilasma} düzeninde ${yapiTipi} tipi yapılar bulunmaktadır. Taşınmazın yakın çevresinde ${yakinCevre} yer almakta olup bölgeye ${ulasimOlanaklari} ile ulaşım sağlanabilmektedir.
+Değerlemeye konu taşınmaz, ${il} ili, ${ilce} ilçesi, ${mahalle} mahallesi, ${sokak}, No: ${kapiNo}, Kat: ${kat}, Daire: ${daire} posta adresinde yer almaktadır. ${ulasimCumlesi}Bölge genel olarak yapı kalitesine bağlı olarak, ${gelir} gelir grubu tarafından tercih edilmekte olup, çevrede ağırlıklı olarak ${yapilasma} düzeninde ${yapiTipi} tipi yapılar bulunmaktadır. Taşınmazın yakın çevresinde ${yakinCevre} yer almakta olup bölgeye ${ulasimOlanaklari} ile ulaşım sağlanabilmektedir.
 
 Bölgenin Gelişimine İlişkin Analiz
 
@@ -642,13 +649,13 @@ Taşınmazın bulunduğu bölgede yapılaşma ve gelişim ${kullanim} amaçlı d
       metin =
 `TAŞINMAZIN YERİ VE ÇEVRE ÖZELLİKLERİ
 
-Değerlemesi yapılan gayrimenkul, ${mahalle} mahallesi, ${sokak}, No: ${kapiNo}, Kat: ${kat}, Daire: ${daire}, ${ilce}/${il} açık posta adresinde konumludur. Gayrimenkulün bulunduğu bölgede ${kullanim} nitelikli kullanım hakim olup çevrede genel olarak ${yapilasma} düzeninde ${yapiTipi} tipi yapılar bulunmaktadır. Taşınmaza ulaşım ${ulasimTarifi} Taşınmazın yakın çevresinde ${yakinCevre} yer almakta olup bölge, genel itibariyle ${gelir} gelir grubuna hitap etmektedir. Bölgeye ${ulasimOlanaklari} ile ulaşım sağlanabilmektedir.`;
+Değerlemesi yapılan gayrimenkul, ${mahalle} mahallesi, ${sokak}, No: ${kapiNo}, Kat: ${kat}, Daire: ${daire}, ${ilce}/${il} açık posta adresinde konumludur. Gayrimenkulün bulunduğu bölgede ${kullanim} nitelikli kullanım hakim olup çevrede genel olarak ${yapilasma} düzeninde ${yapiTipi} tipi yapılar bulunmaktadır. ${ulasimCumlesi}Taşınmazın yakın çevresinde ${yakinCevre} yer almakta olup bölge, genel itibariyle ${gelir} gelir grubuna hitap etmektedir. Bölgeye ${ulasimOlanaklari} ile ulaşım sağlanabilmektedir.`;
     }
     else{
       metin =
 `ULAŞIM TARİFİ VE ÇEVRESEL ANALİZ
 
-Değerlemesi yapılan gayrimenkul, ${mahalle} mahallesi, ${sokak}, No: ${kapiNo}, Kat: ${kat}, Daire: ${daire}, ${ilce}/${il} posta adresinde yer almaktadır. Değerleme konusu taşınmaza ulaşım ${ulasimTarifi} güzergahı üzerinden sağlanmaktadır. Taşınmaza özel araçlarla ulaşım mümkün olduğu gibi toplu taşıma araçları ile de erişim sağlanabilmektedir. Yakın çevresi ${kullanim} fonksiyonlu gelişmiştir.
+Değerlemesi yapılan gayrimenkul, ${mahalle} mahallesi, ${sokak}, No: ${kapiNo}, Kat: ${kat}, Daire: ${daire}, ${ilce}/${il} posta adresinde yer almaktadır. ${ulasimCumlesi}Yakın çevresi ${kullanim} fonksiyonlu gelişmiştir.
 
 Bölgenin yapılaşma karakteristiğini ağırlıklı olarak ${yapiTipi} tipi yapılar oluşturmaktadır. Bölge, genel itibariyle ${gelir} gelir grubunun talep gösterdiği alanlardan biri olup taşınmazın yakın çevresinde ${yakinCevre} bulunmaktadır. ${altyapiMetni} Bölgeye ${ulasimOlanaklari} ile ulaşım sağlanabilmektedir.`;
     }
@@ -665,6 +672,7 @@ Bölgenin yapılaşma karakteristiğini ağırlıklı olarak ${yapiTipi} tipi ya
     const saveBtn = document.getElementById('saveBtn');
     saveBtn.disabled = true;
     saveBtn.textContent = "KİLİTLİ";
+    document.getElementById("rotaAc").disabled = true;
     document.querySelectorAll("input, textarea, select").forEach(el => el.disabled = true);
   }
 
@@ -715,6 +723,8 @@ Bölgenin yapılaşma karakteristiğini ağırlıklı olarak ${yapiTipi} tipi ya
 
     if(currentReport.isLocked || currentReport.locked || currentReport.final){
       applyLockedUI();
+    } else {
+      document.getElementById("rotaAc").disabled = false;
     }
   }
 
@@ -756,6 +766,8 @@ Bölgenin yapılaşma karakteristiğini ağırlıklı olarak ${yapiTipi} tipi ya
   }
   window.anaMenuyeDon = anaMenuyeDon;
   sesButonlariniEkle();
+  document.getElementById("mainForm").addEventListener("input", guncelleOnizleme);
+  document.getElementById("mainForm").addEventListener("change", guncelleOnizleme);
   lockPreviewCopy();
 
    auth.onAuthStateChanged(async user => {
@@ -900,6 +912,38 @@ function closeKonumHelp(){
   document.getElementById("konumHelpModal").style.display = "none";
 }
 </script>
+<dialog id="rotaDialog" class="rota-dialog" aria-labelledby="rotaTitle">
+  <div class="rota-head"><h2 id="rotaTitle">Haritadan ulaşım tarifi</h2><button type="button" id="rotaKapat" class="rota-secondary">Kapat</button></div>
+  <p>Açık adresi değiştirmeden başlangıç ve taşınmaz noktalarını seçin. Sadece araç güzergâhı hesaplanır.</p>
+  <details id="rotaKeySettings">
+    <summary>Google Haritalar bağlantısı</summary>
+    <label for="rotaKey">Web sitesi için kısıtlanmış Google Maps API anahtarı</label>
+    <input id="rotaKey" type="password" autocomplete="off" placeholder="Maps JavaScript API ve Routes API">
+    <button id="rotaMapLoad" type="button" class="rota-button">Haritayı aç</button>
+    <small>Anahtar kaydedilmez. Harita ve rota sorguları Google hesabınızda ücret doğurabilir.</small>
+  </details>
+  <div class="rota-grid">
+    <label>Başlangıç noktası adı<input id="rotaName" type="text" placeholder="Örn. Belediye binası"></label>
+    <label>Başlangıç koordinatı (enlem, boylam)<input id="rotaOrigin" type="text" placeholder="41.000000, 31.000000"></label>
+    <label>Taşınmaz koordinatı (enlem, boylam)<input id="rotaDestination" type="text" placeholder="41.000000, 31.000000"></label>
+    <div class="rota-pick"><label>Haritada işaretlenecek nokta</label>
+      <button type="button" id="rotaPickOrigin" class="rota-secondary" aria-pressed="true">A · Başlangıç</button>
+      <button type="button" id="rotaPickDestination" class="rota-secondary" aria-pressed="false">B · Taşınmaz</button>
+    </div>
+  </div>
+  <div id="rotaMap" hidden></div>
+  <button type="button" id="rotaCalculate" class="rota-button" disabled>Güzergâhı hesapla</button>
+  <p id="rotaStatus" role="status" aria-live="polite">Haritayı açmak için Google Maps anahtarı gerekli.</p>
+  <div id="rotaResult" hidden>
+    <strong id="rotaDistance"></strong>
+    <details><summary>Harita yönlendirme adımları</summary><ol id="rotaSteps"></ol></details>
+    <label for="rotaDraft">Rapor metni taslağı (kontrol edip düzenleyin)</label>
+    <textarea id="rotaDraft" rows="6"></textarea>
+    <label class="rota-check"><input id="rotaVerified" type="checkbox"> Güzergâhı ve metni kontrol ettim.</label>
+    <button type="button" id="rotaApply" class="rota-button" disabled>Ulaşım Tarifi alanına aktar</button>
+  </div>
+</dialog>
+<script type="module" src="./konum-rota.mjs"></script>
 </body>
 </html>
 
