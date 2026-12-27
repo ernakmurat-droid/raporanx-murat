@@ -1,20 +1,11 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parsePoint,distanceText,makeDraft} from "./konum-rota.mjs";
-test("coordinate validation",()=>{
- assert.deepEqual(parsePoint("41.15, 31.44"),{lat:41.15,lng:31.44});
- for(const p of ["","41","91,31","41,181","NaN,31"]) assert.throws(()=>parsePoint(p));
-});
-test("Turkish metric units",()=>{
- assert.equal(distanceText(340),"340 m");
- assert.equal(distanceText(1250),"1,25 km");
- assert.throws(()=>distanceText(undefined));
-});
-test("grounded draft preserves road, distances, turns and no side claim",()=>{
- const r=makeDraft("Belediye binası",{distanceMeters:1250,legs:[{steps:[{instructions:"Devrek Yolu Caddesi üzerinde ilerleyin",distanceMeters:1000},{instructions:"Çayır Sokak'a sağa dönün",distanceMeters:250}]}]});
- assert.match(r.text,/Belediye binası/);assert.match(r.text,/Devrek Yolu Caddesi/);assert.match(r.text,/sağa dönülür/);assert.match(r.text,/250 m/);assert.match(r.text,/1,25 km/);assert.match(r.text,/yakınına/);assert.equal(r.steps.length,2);
-});
-test("route with missing steps is rejected rather than invented",()=>{
- assert.throws(()=>makeDraft("",{distanceMeters:100,legs:[]}));
- assert.throws(()=>makeDraft("",{distanceMeters:100,legs:[{steps:[{distanceMeters:100}]}]}));
-});
+import {parsePoint,distanceText,routePayload,normalizeRoute,makeDraft,withAttribution,ATTRIBUTION,ORS_URL,requestRoute} from "./konum-rota.mjs";
+const fixture={features:[{geometry:{type:"LineString",coordinates:[[31.2,41.1],[31.3,41.2]]},properties:{summary:{distance:1250},segments:[{steps:[{instruction:"Devrek Yolu Caddesi üzerinde ilerleyin",distance:1000,type:11},{instruction:"Çayır Sokak'a sağa dönün",distance:250,type:1},{instruction:"Varış noktasına ulaştınız",distance:0,type:10}]}]}}]};
+test("point validation",()=>{assert.deepEqual(parsePoint("41.1, 31.2"),{lat:41.1,lng:31.2});for(const p of ["","41","91,31","41,181","NaN,31"])assert.throws(()=>parsePoint(p));});
+test("request coordinate order, metric and Turkish",()=>{assert.deepEqual(routePayload({lat:41.1,lng:31.2},{lat:41.2,lng:31.3}).coordinates,[[31.2,41.1],[31.3,41.2]]);assert.equal(routePayload({lat:1,lng:2},{lat:3,lng:4}).language,"tr");});
+test("GeoJSON mapped to Leaflet; road data preserved",()=>{const r=normalizeRoute(fixture);assert.deepEqual(r.path,[[41.1,31.2],[41.2,31.3]]);assert.equal(r.legs[0].steps.length,3);const d=makeDraft("Belediye",r);assert.match(d.text,/Belediye/);assert.match(d.text,/Devrek Yolu Caddesi/);assert.match(d.text,/sağa dönülür/);assert.match(d.text,/250 m/);assert.match(d.text,/1,25 km/);assert.equal(d.steps.length,2);assert.match(d.text,/yakınına/);assert.ok(d.text.endsWith(ATTRIBUTION));});
+test("missing or invalid route rejected",()=>{assert.throws(()=>normalizeRoute({features:[]}));assert.throws(()=>normalizeRoute({features:[{geometry:{type:"LineString",coordinates:[[999,1],[2,3]]},properties:{summary:{distance:1},segments:[{}]}}]}));assert.throws(()=>makeDraft("",{distanceMeters:100,legs:[{steps:[{distanceMeters:100}]}]}));});
+test("metric units and attribution idempotence",()=>{assert.equal(distanceText(340),"340 m");assert.equal(distanceText(1250),"1,25 km");assert.equal(withAttribution(withAttribution("Metin")),withAttribution("Metin"));});
+test("request sends only coordinates, not names or report data; header contains key",async()=>{const result=await requestRoute("unit-test-token",{lat:41.1,lng:31.2},{lat:41.2,lng:31.3},undefined,async(url,options)=>{assert.equal(url,ORS_URL);assert.equal(options.headers.Authorization,"unit-test-token");assert.equal(options.method,"POST");assert.deepEqual(Object.keys(JSON.parse(options.body)).sort(),["coordinates","instructions","instructions_format","language","preference","units"]);assert(!url.includes("unit-test-token"));return {ok:true,json:async()=>fixture};});assert.equal(result.distanceMeters,1250);});
+test("quota, access denied and missing key fail safely",async()=>{const fake=status=>async()=>({ok:false,status});const a={lat:41,lng:31},b={lat:42,lng:32};await assert.rejects(requestRoute("key",a,b,undefined,fake(429)),/kotası/);await assert.rejects(requestRoute("key",a,b,undefined,fake(403)),/erişim/);await assert.rejects(requestRoute("",a,b,undefined,()=>{throw Error("must not call");}),/anahtarı/);});
