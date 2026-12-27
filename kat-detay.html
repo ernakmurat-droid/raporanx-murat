@@ -761,6 +761,67 @@
     padding:14px 8px;
   }
 }
+
+  /* Kat bazlı çalışma alanı: aynı anda yalnızca seçili katı göster. */
+  .header{padding:12px 16px}.header h1{font-size:clamp(20px,2.5vw,26px)}
+  .container{margin:14px auto;max-width:1120px}
+  .floor-intro{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+  .floor-intro h2{font-size:18px;margin:0 0 4px;color:var(--primary)}
+  .floor-intro p{font-size:13px;line-height:1.5;margin:0;color:#475569}
+  .floor-progress{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0 0;font-size:13px;color:#475569}
+  .floor-progress strong{color:#431583;font-size:15px}
+  .floor-progress progress{width:100%;max-width:220px;height:8px;accent-color:#6a1b9a}
+  .floor-nav{margin-bottom:12px}
+  .floor-nav-label{display:block;font-weight:750;font-size:14px;color:#334155;margin:0 0 8px}
+  #katSecim{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+  .floor-chip{min-width:106px;flex:1 0 auto;min-height:58px;border:1px solid #dce2ea;border-radius:10px;background:#fff;color:#334155;cursor:pointer;padding:7px 12px;text-align:left;font:inherit;font-size:13px}
+  .floor-chip strong,.floor-chip small{display:block}
+  .floor-chip small{color:#64748b;margin-top:3px;font-size:11px}
+  .floor-chip[data-status="completed"] small{color:#176a48}
+  .floor-chip[data-status="partial"] small{color:#a16207}
+  .floor-chip[aria-current="true"]{border:2px solid #6a1b9a;background:#f2ebff;color:#431583;padding:6px 11px}
+  .floor-chip:focus-visible,.floor-next:focus-visible,.reset-btn:focus-visible{outline:3px solid #7c4dff;outline-offset:2px}
+  .onlu-grup{margin:0;padding:0;border:0;background:none;box-shadow:none;border-radius:0;overflow:visible}
+  .grup-content{padding:0;background:none}
+  .kat-grup{border-radius:14px;margin-bottom:12px}
+  .kat-header{cursor:default;padding:12px 16px}
+  .kat-adi{font-size:19px}
+  .kat-content{padding:12px;background:#f8fafc}
+  .section-card{padding:12px;margin-bottom:10px;border-radius:12px}
+  .section-note{color:#475569}
+  .ghost-add{margin:0;padding:10px}
+  .entry-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:#475569;font-weight:650}
+  .entry-field.type-field{flex:1;min-width:160px}
+  .entry-field .type-select{width:100%;min-width:0}
+  .entry-row{align-items:flex-end}
+  .floor-actions{display:flex;gap:8px;align-items:center;margin-top:12px}
+  .floor-actions .approve-btn{margin:0;flex:1}
+  .floor-prev{background:white;color:#5b21b6;border:1px solid #d4c4f5;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer}
+  .floor-prev:disabled{opacity:.45;cursor:default}
+  .logic-box{padding:9px 12px;margin-top:8px}
+  .preview-card{padding:12px 16px;margin-top:12px;margin-bottom:12px}
+  .preview-card summary{cursor:pointer;color:#1b5e20;font-weight:750;font-size:14px}
+  .preview-card #taslakMetin{margin-top:9px}
+  .floor-tools{display:flex;justify-content:flex-end;margin:8px 0 16px}
+  .reset-btn{background:transparent;font-size:12px;padding:7px 10px}
+  .bottom-actions{max-width:1120px}
+  .voice-input-wrap{min-width:0}
+  @media(max-width:640px){
+    .container{margin:10px auto;padding:0 10px}
+    .header{padding:12px 10px;text-align:center}
+    .header h1{margin:0;font-size:20px}
+    .floor-intro{padding:10px 12px}
+    .floor-intro h2{font-size:16px}
+    .floor-progress{gap:8px;font-size:12px}
+    .floor-progress progress{max-width:none}
+    .floor-chip{min-width:98px}
+    .kat-header{align-items:center;padding:10px 12px}
+    .kat-content{padding:8px}
+    .entry-field{width:100%}
+    .voice-input-wrap{width:100%}
+    .floor-actions{flex-wrap:wrap}
+  }
+
 </style>
   <link rel="stylesheet" href="/module-form.css">
 </head>
@@ -768,37 +829,32 @@
 <body oncontextmenu="return false;">
 
 <div class="header">
-  <button onclick="binaSayfasinaDon()" class="back">← Bina Sayfasına Dön</button>
   <h1>BİNA KAT DETAYLARI</h1>
 </div>
 
 <div class="container">
-  <div class="top-bar">
-    <span class="page-kicker">Kat Bazlı Veri Girişi</span>
-    <button class="reset-btn" onclick="verileriSifirla()">❌ Verileri Sıfırla</button>
-  </div>
-
-  <div class="summary-panel">
-    <div class="summary-box">
-      <div class="summary-label">Toplam Kat</div>
-      <div class="summary-value" id="sumToplamKat">0</div>
+  <section class="floor-intro">
+    <h2>Kat bilgilerini girin</h2>
+    <p>Katlar Bina Bilgileri’nden alınır. Bir kat seçip bağımsız bölüm türlerini ve adetlerini, varsa ortak alanları ekleyin. Aynı bilgileri üst katlara kopyalayabilirsiniz. İşiniz bitince Kaydet’e basın.</p>
+    <div class="floor-progress" aria-live="polite">
+      <span><strong id="sumDoluKat">0</strong> / <strong id="sumToplamKat">0</strong> kata veri girildi</span>
+      <span>Toplam <strong id="sumToplamBB">0</strong> bağımsız bölüm</span>
+      <progress id="katProgress" value="0" max="1" aria-label="Veri girilen katlar"></progress>
     </div>
-    <div class="summary-box">
-      <div class="summary-label">Veri Girilen Kat</div>
-      <div class="summary-value" id="sumDoluKat">0</div>
-    </div>
-    <div class="summary-box">
-      <div class="summary-label">Toplam B.B.</div>
-      <div class="summary-value" id="sumToplamBB">0</div>
-    </div>
-  </div>
-
-  <div class="preview-card">
-    <div class="preview-title">🧾 MİMARİ PROJE VE MEVCUT DURUM METNİ</div>
-    <div id="taslakMetin" oncopy="return false">Veri girişi bekleniyor...</div>
-  </div>
-
+  </section>
+  <nav class="floor-nav" aria-label="Kat seçimi">
+    <span class="floor-nav-label">Düzenlenecek katı seçin</span>
+    <div id="katSecim"></div>
+  </nav>
   <div id="katListesi"></div>
+
+  <details id="katPreview" class="preview-card">
+    <summary>Mimari proje ve mevcut durum metnini görüntüle</summary>
+    <div id="taslakMetin" oncopy="return false">Veri girişi bekleniyor...</div>
+  </details>
+  <div class="floor-tools">
+    <button type="button" class="reset-btn" onclick="verileriSifirla()">Tüm kat verilerini sıfırla</button>
+  </div>
 
   <div class="footer">
   <div class="bottom-actions">
@@ -1039,6 +1095,7 @@
     const listContainer = document.getElementById('katListesi');
     listContainer.innerHTML = '';
     globalKatlar = [];
+    document.getElementById('katSecim').replaceChildren();
 
     const bObj = getBinaObj(r) || {};
     const bodrumCount = parseInt(bObj.bodrumKatSayisi || r?.bina?.bodrumKatSayisi || "0", 10) || 0;
@@ -1053,15 +1110,7 @@
       grupDiv.className = `onlu-grup`;
       const bas = g * 10;
       const son = Math.min((g + 1) * 10, globalKatlar.length);
-      const renkSinifi = g > 4 ? 'g-4' : `g-${g}`;
-
-      grupDiv.innerHTML = `
-        <div class="grup-header ${renkSinifi}" onclick="toggleGrup('grup-${g}')">
-          <span>${globalKatlar[bas].ad} - ${globalKatlar[son-1].ad}</span>
-          <span id="grup-icon-${g}">${g === 0 ? '▾' : '⇅'}</span>
-        </div>
-        <div id="grup-${g}" class="grup-content ${g === 0 ? '' : 'hidden'}"></div>
-      `;
+      grupDiv.innerHTML = `<div id="grup-${g}" class="grup-content"></div>`;
       listContainer.appendChild(grupDiv);
 
       const grupContent = document.getElementById(`grup-${g}`);
@@ -1069,7 +1118,17 @@
       for (let i = bas; i < son; i++) {
         const kat = globalKatlar[i];
         const katDiv = document.createElement('div');
-        katDiv.className = 'kat-grup';
+        katDiv.className = 'kat-grup hidden';
+        katDiv.id = `kat-card-${kat.id}`;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className='floor-chip';
+        chip.id=`nav-${kat.id}`;
+        chip.dataset.status='empty';
+        chip.setAttribute('aria-current','false');
+        chip.innerHTML=`<strong>${kat.ad}</strong><small>Veri yok</small>`;
+        chip.onclick=()=>katSec(kat.id);
+        document.getElementById('katSecim').appendChild(chip);
 
         let targetOptions = '<option value="">Nereye kadar uygulasın?</option>';
         for(let j = i + 1; j < globalKatlar.length; j++) {
@@ -1077,46 +1136,45 @@
         }
 
         katDiv.innerHTML = `
-          <div class="kat-header empty" id="header-${kat.id}" onclick="toggleKat('${kat.id}')">
+          <div class="kat-header empty" id="header-${kat.id}">
             <div class="kat-left">
               <span class="kat-adi">${kat.ad}</span>
               <div class="kat-mini" id="mini-${kat.id}">
-                <span class="badge badge-muted">Henüz veri girilmedi</span>
+                
               </div>
             </div>
             <div class="kat-status-wrap">
               <span class="badge badge-status empty" id="status-${kat.id}">Boş</span>
-              <span class="kat-arrow" id="arrow-${kat.id}">${g === 0 && i === 0 ? '▾' : '▸'}</span>
             </div>
           </div>
 
-          <div class="kat-content ${g === 0 && i === 0 ? '' : 'hidden'}" id="content-${kat.id}">
+          <div class="kat-content" id="content-${kat.id}">
             <div class="section-card bb">
               <div class="section-head">
                 <div class="section-title">Bağımsız Bölümler</div>
               </div>
-              <div class="section-note">Sayıyı etkileyen bölümleri burada giriniz. Örnek: daire, dükkan, ofis, depo...</div>
+              <div class="section-note">Tapuda bağımsız bölüm olarak kayıtlı kullanım türlerini ve adetlerini ekleyin. Örnek: 2 daire, 1 dükkân.</div>
               <div id="bb-rows-${kat.id}"></div>
               <button class="ghost-add" type="button" onclick="bagimsizBolumEkle('${kat.id}', null, this)">
-               ＋ Bağımsız Bölüm Bilgisi Ekle
+               ＋ Bölüm türü ve adedi ekle
               </button>
             </div>
 
             <div class="section-card ortak">
               <div class="section-head">
-                <div class="section-title">Diğer Bölümler / Alanlar</div>
+                <div class="section-title">Ortak alanlar / bağımsız bölüm dışındaki alanlar</div>
               </div>
-              <div class="section-note">Toplam bağımsız bölümü etkilemeyen alanları burada giriniz. Örnek: sığınak, kapıcı dairesi, kazan dairesi...</div>
+              <div class="section-note">Örnek: sığınak, kazan dairesi veya ortak depo. Bunlar bağımsız bölüm toplamına eklenmez.</div>
               <div id="ortak-rows-${kat.id}"></div>
-              <button class="ghost-add" type="button" onclick="ortakAlanEkle('${kat.id}')">＋ Bağımsız Bölüm Dışındaki Ortak Alanı Ekle</button>
+              <button class="ghost-add" type="button" onclick="ortakAlanEkle('${kat.id}')">＋ Ortak alan ekle</button>
             </div>
 
-           <div class="logic-box">
+           <div class="logic-box ${i===globalKatlar.length-1?'hidden':''}">
   <div class="logic-row">
 
     <label class="logic-main-check">
       <input type="checkbox" onchange="toggleLogicPanel('${kat.id}', this)">
-      Üst katlara uygula
+      Aynı bilgileri üst katlara kopyala
     </label>
 
     <div id="panel-${kat.id}" class="hidden logic-inline-panel">
@@ -1137,16 +1195,17 @@
         class="apply-btn"
         type="button"
         onclick="mantikUygula('${kat.id}', ${i})">
-        KOPYALAMAYI BAŞLAT
+        Kopyala
       </button>
 
     </div>
   </div>
 </div>
 
-            <button type="button" onclick="katOnayla('${kat.id}')" class="approve-btn">
-              KATI ONAYLA
-            </button>
+            <div class="floor-actions">
+              <button type="button" class="floor-prev" ${i===0?'disabled':''} onclick="katOnceki('${kat.id}')">← Önceki kat</button>
+              <button type="button" onclick="katOnayla('${kat.id}')" class="approve-btn">${i===globalKatlar.length-1?'Rapor metnini görüntüle':'Sonraki kata geç →'}</button>
+            </div>
           </div>
         `;
         grupContent.appendChild(katDiv);
@@ -1158,18 +1217,28 @@
     }
 
     renderPreview();
+    const first = globalKatlar.find(k => analyzeKatData(k.id).status !== 'completed') || globalKatlar[0];
+    if(first)katSec(first.id,false);
   }
 
-  function toggleGrup(id) {
-    const el = document.getElementById(id);
-    el.classList.toggle('hidden');
+  function katSec(id,scroll=true){
+    if(!globalKatlar.some(k=>k.id===id)) return;
+    globalKatlar.forEach(k=>{
+      document.getElementById('kat-card-'+k.id)?.classList.toggle('hidden',k.id!==id);
+      document.getElementById('nav-'+k.id)?.setAttribute('aria-current',String(k.id===id));
+    });
+    const nav=document.getElementById('katSecim'), chip=document.getElementById('nav-'+id);
+    if(chip && nav){
+      const c=chip.getBoundingClientRect(), n=nav.getBoundingClientRect();
+      if(c.left<n.left)nav.scrollLeft+=c.left-n.left-2;
+      else if(c.right>n.right)nav.scrollLeft+=c.right-n.right+2;
+    }
+    if(scroll)window.scrollTo({top:0,behavior:'smooth'});
   }
 
-  function toggleKat(id) {
-    const content = document.getElementById(`content-${id}`);
-    const arrow = document.getElementById(`arrow-${id}`);
-    content.classList.toggle('hidden');
-    arrow.innerText = content.classList.contains('hidden') ? '▸' : '▾';
+  function katOnceki(id){
+    const i=globalKatlar.findIndex(k=>k.id===id);
+    if(i>0)katSec(globalKatlar[i-1].id);
   }
 
   function toggleLogicPanel(id, cb) {
@@ -1187,7 +1256,7 @@
     const diger = data?.diger || '';
 
     div.innerHTML = `
-      <input
+      <label class="entry-field"><span>Adet</span><input
         type="number"
         class="qty-input bb-qty"
         min="0"
@@ -1195,9 +1264,9 @@
         value="${qty}"
         placeholder="Adet"
         oninput="if(this.value==='') this.value=0; if(Number(this.value)<0) this.value=0; renderPreview()"
-      >
+      ></label>
 
-      <select class="type-select bb-type" onchange="toggleDigerInput(this); renderPreview()">
+      <label class="entry-field type-field"><span>Bağımsız bölüm türü</span><select class="type-select bb-type" onchange="toggleDigerInput(this); renderPreview()">
         <option value="">Bölüm Türü Seçiniz</option>
         <option value="Mesken" ${tur === 'Mesken' ? 'selected' : ''}>Mesken</option>
         <option value="Daire" ${tur === 'Daire' ? 'selected' : ''}>Daire</option>
@@ -1207,10 +1276,11 @@
         <option value="Depo" ${tur === 'Depo' ? 'selected' : ''}>Depo</option>
         <option value="Garaj" ${tur === 'Garaj' ? 'selected' : ''}>Garaj</option>
         <option value="Diğer" ${tur === 'Diğer' ? 'selected' : ''}>Diğer</option>
-      </select>
+      </select></label>
 
       <input
         type="text"
+        aria-label="Diğer bağımsız bölüm türü"
         class="other-input bb-other ${tur === 'Diğer' ? '' : 'hidden'}"
         value="${escapeHtmlAttr(diger)}"
         placeholder="Diğer bölüm türünü yazınız"
@@ -1223,7 +1293,7 @@
     container.appendChild(div);
     sesButonuEkle(div.querySelector('.bb-other'));
     if (btn) {
-  btn.innerHTML = '＋ Aynı Kata Farklı Bağımsız Bölüm Ekle';
+  btn.innerHTML = '＋ Başka bölüm türü ekle';
 }
     if (document.getElementById(`header-${katId}`)) {
   renderPreview();
@@ -1242,6 +1312,7 @@
       <input
         type="text"
         class="common-input ortak-ad"
+        aria-label="Ortak alan adı"
         value="${escapeHtmlAttr(ad)}"
         placeholder="Örnek: Sığınak, kapıcı dairesi, kömürlük, kazan dairesi..."
         oninput="renderPreview()"
@@ -1251,7 +1322,6 @@
     `;
 
     container.appendChild(div);
-    sesButonuEkle(div.querySelector('.ortak-ad'));
     sesButonuEkle(div.querySelector('.ortak-ad'));
 
 if (document.getElementById(`header-${katId}`)) {
@@ -1414,11 +1484,13 @@ if (document.getElementById(`header-${katId}`)) {
     if (analysis.status === 'partial') statusEl.classList.add('partial');
     if (analysis.status === 'empty') statusEl.classList.add('empty');
 
-    let statusText = 'Boş';
-    if (analysis.status === 'partial') statusText = 'Eksik';
-    if (analysis.status === 'completed') statusText = 'Hazır';
+    let statusText = 'Veri yok';
+    if (analysis.status === 'partial') statusText = 'Eksik bilgi';
+    if (analysis.status === 'completed') statusText = 'Veri girildi';
 
     statusEl.innerText = statusText;
+    const chip=document.getElementById('nav-'+katId);
+    if(chip){chip.dataset.status=analysis.status;chip.querySelector('small').textContent=analysis.status==='completed'? '✓ Veri girildi':statusText;}
 
     const ortakCount = analysis.validOrtak.length;
     const bbToplam = analysis.toplamBB;
@@ -1427,7 +1499,7 @@ if (document.getElementById(`header-${katId}`)) {
       miniEl.innerHTML = `<span class="badge badge-muted">Henüz veri girilmedi</span>`;
     } else {
       let html = '';
-      if (bbToplam > 0) html += `<span class="badge badge-bb">${bbToplam} B.B.</span>`;
+      if (bbToplam > 0) html += `<span class="badge badge-bb">${bbToplam} bağımsız bölüm</span>`;
       if (ortakCount > 0) html += `<span class="badge badge-ortak">${ortakCount} alan</span>`;
       miniEl.innerHTML = html;
     }
@@ -1458,6 +1530,10 @@ if (document.getElementById(`header-${katId}`)) {
       return;
     }
 
+    if(!Number.isInteger(bitisIndex)||bitisIndex<=kaynakIndex||bitisIndex>=globalKatlar.length){alert("Geçerli bir üst kat seçiniz.");return;}
+    const targets=globalKatlar.slice(kaynakIndex+1,bitisIndex+1);
+    const existing=targets.filter(k=>{const d=getKatData(k.id);return d.bagimsizBolumler.length||d.ortakAlanlar.length;});
+    if(existing.length&&!confirm(existing.map(k=>k.ad).join(', ')+" üzerindeki mevcut girişler değiştirilecek. Devam edilsin mi?"))return;
     for (let i = kaynakIndex + 1; i <= bitisIndex; i++) {
       const hKat = globalKatlar[i];
 
@@ -1478,8 +1554,12 @@ if (document.getElementById(`header-${katId}`)) {
   }
 
   function katOnayla(id) {
-    updateKatStatus(id);
-    toggleKat(id);
+    const analysis=updateKatStatus(id);
+    if(analysis.status==='partial'){alert('Bu kattaki bağımsız bölüm bilgilerini tamamlayın veya eksik satırı silin.');return;}
+    if(analysis.status==='empty'&&!confirm('Bu katta henüz veri yok. Bilgi girmeden devam edilsin mi?'))return;
+    const i=globalKatlar.findIndex(k=>k.id===id);
+    if(i>=0&&i<globalKatlar.length-1)katSec(globalKatlar[i+1].id);
+    else {const preview=document.getElementById('katPreview');preview.open=true;preview.scrollIntoView({behavior:'smooth',block:'center'});}
   }
 
   function escapeHtmlAttr(str){
@@ -1577,6 +1657,8 @@ if (document.getElementById(`header-${katId}`)) {
     document.getElementById('sumToplamKat').innerText = globalKatlar.length;
     document.getElementById('sumDoluKat').innerText = doluKatSayisi;
     document.getElementById('sumToplamBB').innerText = toplamBB;
+    const progress=document.getElementById('katProgress');
+    progress.max=Math.max(1,globalKatlar.length);progress.value=doluKatSayisi;
 
     return { katDetayMetni, toplamBB, tumSatirVerileri, tamMetin };
   }
@@ -1603,6 +1685,8 @@ if (document.getElementById(`header-${katId}`)) {
   }
 
   async function tumunuKaydet() {
+    const partial=globalKatlar.filter(k=>analyzeKatData(k.id).status==='partial');
+    if(partial.length){alert('Eksik bağımsız bölüm satırlarını tamamlayın veya silin: '+partial.map(k=>k.ad).join(', '));katSec(partial[0].id);return;}
     const data = renderPreview();
     const { r, arr, i } = getLatestData();
     if (!r || i < 0) {
