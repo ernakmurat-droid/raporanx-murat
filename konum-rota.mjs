@@ -1,4 +1,4 @@
-// RaporanX: optional OpenRouteService directions. API keys remain in the current dialog only.
+// RaporanX: optional OpenRouteService directions. API keys remain in memory or opt-in per-user sessionStorage; never in reports.
 export const ORS_URL = "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson";
 export const ATTRIBUTION = "Güzergâh kaynağı: © openrouteservice by HeiGIT | Data © OpenStreetMap contributors (https://www.openstreetmap.org/copyright), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); rapor için düzenlenmiştir.";
 export function parsePoint(value) {
@@ -84,6 +84,22 @@ export async function requestRoute(key, origin, destination, signal, fetcher=fet
   }
   return normalizeRoute(await response.json());
 }
+// Per-user, per-tab opt-in. No permanent browser storage.
+export function sessionToken(storage,uid,kind,value) {
+  if(!uid)return "";
+  const name="raporanx.route.session."+uid+"."+kind;
+  try {
+    if(value===undefined)return storage.getItem(name)||"";
+    if(value)storage.setItem(name,value);else storage.removeItem(name);
+  }catch{}
+  return "";
+}
+export const IMAGERY_URL="https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer";
+export function imageryTileURL(token) {
+  if(!token.trim())throw new Error("Uydu için ArcGIS anahtarı gerekli.");
+  return IMAGERY_URL+"/tile/{z}/{y}/{x}?token="+encodeURIComponent(token.trim());
+}
+function htmlEscape(value){return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function init() {
   const $=id=>document.getElementById(id);
   const dialog=$("rotaDialog");
@@ -92,6 +108,49 @@ function init() {
   const origin=$("rotaOrigin"), destination=$("rotaDestination"), result=$("rotaResult");
   const status=$("rotaStatus"), draft=$("rotaDraft"), verified=$("rotaVerified"), apply=$("rotaApply");
   let map, marks=[], line, pick="origin", revision=0, mapLoading, controller=null;
+  let streetLayer,satelliteLayer,satelliteRequest=0;
+  const satKey=$("rotaSatelliteKey"), remember=$("rotaRemember"), satRemember=$("rotaSatelliteRemember");
+  const uid=()=>window.firebase?.auth()?.currentUser?.uid||"";
+  function tabToken(kind,value){
+    try{return sessionToken(window.sessionStorage,uid(),kind,value);}catch{return "";}
+  }
+  function restore(input,check,kind){
+    input.value=tabToken(kind);
+    check.checked=Boolean(input.value);
+  }
+  function rememberToken(input,check,kind){
+    tabToken(kind,check.checked?input.value.trim():"");
+  }
+  function street(){
+    satelliteRequest++;
+    if(satelliteLayer){satelliteLayer.remove();satelliteLayer=null;}
+    if(map&&streetLayer&&!map.hasLayer(streetLayer))streetLayer.addTo(map);
+    $("rotaStreet").setAttribute("aria-pressed","true");
+    $("rotaSatellite").setAttribute("aria-pressed","false");
+  }
+  async function satellite(){
+    if(locked())return;
+    if(!map){msg("Önce haritayı açın.");return;}
+    const token=satKey.value.trim();
+    if(!token){$("rotaSatelliteSettings").open=true;satKey.focus();msg("Uydu görüntüsü için ArcGIS Basemap anahtarı gereklidir.");return;}
+    const seq=++satelliteRequest;
+    msg("Uydu görüntüsü yükleniyor…");
+    try{
+      const response=await fetch(IMAGERY_URL+"?"+new URLSearchParams({f:"json",token}),{cache:"no-store",signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw Error("Uydu servisine erişilemedi.");
+      const metadata=await response.json();
+      if(metadata.error||!metadata.copyrightText)throw Error("Uydu erişim anahtarını ve izinlerini kontrol edin.");
+      if(seq!==satelliteRequest||!dialog.open||locked())return;
+      if(satelliteLayer)satelliteLayer.remove();
+      satelliteLayer=L.tileLayer(imageryTileURL(token),{maxZoom:19,attribution:'<a href="https://www.esri.com/">Powered by Esri</a> · '+htmlEscape(metadata.copyrightText)});
+      let errors=0; satelliteLayer.on("tileerror",()=>{if(++errors>=3&&seq===satelliteRequest){street();msg("Uydu görüntüsü açılamadı. Normal haritaya dönüldü.");}});
+      streetLayer.remove();satelliteLayer.addTo(map);
+      $("rotaStreet").setAttribute("aria-pressed","false");
+      $("rotaSatellite").setAttribute("aria-pressed","true");
+      rememberToken(satKey,satRemember,"imagery");
+      msg("Uydu görünümü açıldı. Noktalar ve güzergâh korunur.");
+    }catch{if(seq===satelliteRequest){street();msg("Uydu görüntüsü açılamadı; ArcGIS anahtarını ve kullanım iznini kontrol edin. Normal harita kullanılabilir.");}}
+  }
   const msg=value=>status.textContent=value;
   const locked=()=>open.disabled || $("ulasimTarifi").disabled;
   function clearResult(){
@@ -158,7 +217,7 @@ function init() {
       $("rotaMap").hidden=false;
       map=L.map($("rotaMap")).setView([39,35],6);
       const tileUrl=window.RAPORANX_OSM_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-      L.tileLayer(tileUrl,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+      streetLayer=L.tileLayer(tileUrl,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
       map.on("click",event=>{
         if(locked())return;
         const field=pick==="origin"?origin:destination;
@@ -190,6 +249,7 @@ function init() {
     msg("Araç güzergâhı hesaplanıyor…");
     try{
       const route=await requestRoute(key.value,a,b,requestController.signal);
+      rememberToken(key,remember,"ors");
       if(revision!==current||!dialog.open||locked())return;
       const data=makeDraft($("rotaName").value,route);
       if(map){
@@ -212,18 +272,34 @@ function init() {
   open.addEventListener("click",()=>{
     if(locked())return;
     dialog.showModal();
-    $("rotaKeySettings").open=true;
+    restore(key,remember,"ors");restore(satKey,satRemember,"imagery");
+    $("rotaKeySettings").open=!key.value;
+    $("rotaSatelliteSettings").open=false;
     startMap();
   });
   $("rotaKapat").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>{
-    clearResult();key.value="";consent.checked=false;
+    clearResult();street();key.value="";satKey.value="";consent.checked=false;
     msg("Haritadan iki nokta seçin veya koordinatları elle girin.");
   });
   load.addEventListener("click",startMap);
+  $("rotaReset").addEventListener("click",()=>{
+    if(locked())return;
+    clearResult();origin.value="";destination.value="";$("rotaName").value="";
+    updateMarks();select("origin");consent.checked=false;
+    msg("Yeni başlangıç ve taşınmaz noktasını işaretleyin. Önceki kaydedilmiş tarif değişmedi.");
+  });
+  $("rotaStreet").addEventListener("click",()=>{street();msg("Normal harita açık. Noktalar ve güzergâh korunur.");});
+  $("rotaSatellite").addEventListener("click",satellite);
+  remember.addEventListener("change",()=>rememberToken(key,remember,"ors"));
+  satRemember.addEventListener("change",()=>rememberToken(satKey,satRemember,"imagery"));
+  $("rotaForget").addEventListener("click",()=>{tabToken("ors","");key.value="";remember.checked=false;clearResult();msg("Hatırlanan anahtar silindi.");});
+  $("rotaSatelliteForget").addEventListener("click",()=>{tabToken("imagery","");satKey.value="";satRemember.checked=false;street();msg("Uydu anahtarı silindi.");});
   $("rotaPickOrigin").addEventListener("click",()=>select("origin"));
   $("rotaPickDestination").addEventListener("click",()=>select("destination"));
-  [origin,destination,$("rotaName"),key].forEach(el=>el.addEventListener("input",onPointChanged));
+  [origin,destination,$("rotaName")].forEach(el=>el.addEventListener("input",onPointChanged));
+  key.addEventListener("input",()=>{clearResult();if(remember.checked)tabToken("ors","");});
+  satKey.addEventListener("input",()=>{if(satRemember.checked)tabToken("imagery","");if(satelliteLayer)street();});
   consent.addEventListener("change",()=>{if(!consent.checked)clearResult();});
   calculate.addEventListener("click",compute);
   verified.addEventListener("change",()=>apply.disabled=!verified.checked||!draft.value.trim());
