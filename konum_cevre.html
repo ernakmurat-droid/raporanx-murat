@@ -915,8 +915,9 @@ function closeKonumHelp(){
 <dialog id="rotaDialog" class="rota-dialog" aria-labelledby="rotaTitle">
   <div class="rota-head"><h2 id="rotaTitle">Haritadan ulaşım tarifi</h2><button type="button" id="rotaKapat" class="rota-secondary">Kapat</button></div>
   <p>Açık adresi değiştirmeden başlangıç ve taşınmaz noktalarını seçin. Sadece araç güzergâhı hesaplanır.</p>
-  <details id="rotaKeySettings">
-    <summary>OpenRouteService bağlantısı (isteğe bağlı)</summary>
+  <p id="rotaServiceStatus" role="status" aria-live="polite">RaporanX harita bağlantıları kontrol ediliyor…</p>
+  <details id="rotaKeySettings" hidden>
+    <summary>Gelişmiş: kişisel OpenRouteService bağlantısı (isteğe bağlı)</summary>
     <label for="rotaKey">Kendi OpenRouteService API anahtarınız</label>
     <input id="rotaKey" type="password" autocomplete="off" placeholder="HeiGIT Standard API anahtarı">
     <label class="rota-check"><input id="rotaRemember" type="checkbox"> Bu tarayıcı oturumunda anahtarı hatırla</label>
@@ -930,8 +931,8 @@ function closeKonumHelp(){
 
   </div>
 
-  <details id="rotaSatelliteSettings">
-    <summary>Uydu görüntüsü bağlantısı (isteğe bağlı)</summary>
+  <details id="rotaSatelliteSettings" hidden>
+    <summary>Gelişmiş: kişisel uydu bağlantısı (isteğe bağlı)</summary>
     <label for="rotaSatelliteKey">ArcGIS Basemap erişim anahtarı</label>
     <input type="password" id="rotaSatelliteKey" autocomplete="off" placeholder="ArcGIS API anahtarı">
     <label class="rota-check"><input id="rotaSatelliteRemember" type="checkbox"> Bu tarayıcı oturumunda hatırla</label>
@@ -954,7 +955,7 @@ function closeKonumHelp(){
   <button type="button" id="rotaMapLoad" class="rota-secondary">Haritayı aç / yeniden dene</button>
   <label class="rota-check"><input id="rotaConsent" type="checkbox"> Seçilen koordinatların OpenRouteService ile paylaşılmasına izin veriyorum; kişisel veri içeren konumlarda manuel tarif kullanacağım.</label>
   <button type="button" id="rotaCalculate" class="rota-button" disabled>Güzergâhı hesapla</button>
-  <p id="rotaStatus" role="status" aria-live="polite">Haritadan iki nokta seçin veya koordinatları elle girin. Otomatik tarif için API anahtarı gereklidir. Manuel tarif her zaman kullanılabilir.</p>
+  <p id="rotaStatus" role="status" aria-live="polite">Haritadan iki nokta seçin veya koordinatları elle girin. Merkezi bağlantı hazır olduğunda kişisel anahtar gerekmez. Manuel tarif her zaman kullanılabilir.</p>
   <div id="rotaResult" hidden>
     <strong id="rotaDistance"></strong>
     <details><summary>Harita yönlendirme adımları</summary><ol id="rotaSteps"></ol></details>
