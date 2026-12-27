@@ -927,18 +927,9 @@ function closeKonumHelp(){
     <label>Başlangıç noktası adı<input id="rotaName" type="text" placeholder="Örn. Belediye binası"></label>
     <label>Başlangıç koordinatı (enlem, boylam)<input id="rotaOrigin" type="text" placeholder="41.000000, 31.000000"></label>
     <label>Taşınmaz koordinatı (enlem, boylam)<input id="rotaDestination" type="text" placeholder="41.000000, 31.000000"></label>
-    <div class="rota-pick"><label>Haritada işaretlenecek nokta</label>
-      <button type="button" id="rotaPickOrigin" class="rota-secondary" aria-pressed="true">A · Başlangıç</button>
-      <button type="button" id="rotaPickDestination" class="rota-secondary" aria-pressed="false">B · Taşınmaz</button>
-    </div>
+
   </div>
-  <div class="rota-map-toolbar">
-    <div role="group" aria-label="Harita görünümü">
-      <button type="button" id="rotaStreet" class="rota-secondary" aria-pressed="true">Harita</button>
-      <button type="button" id="rotaSatellite" class="rota-secondary" aria-pressed="false">Uydu</button>
-    </div>
-    <button type="button" id="rotaReset" class="rota-secondary">↺ İki noktayı yeniden seç</button>
-  </div>
+
   <details id="rotaSatelliteSettings">
     <summary>Uydu görüntüsü bağlantısı (isteğe bağlı)</summary>
     <label for="rotaSatelliteKey">ArcGIS Basemap erişim anahtarı</label>
@@ -947,6 +938,18 @@ function closeKonumHelp(){
     <button type="button" id="rotaSatelliteForget" class="rota-secondary">Uydu anahtarını sil</button>
     <small><a href="https://developers.arcgis.com/" target="_blank" rel="noopener noreferrer">ArcGIS hesabı ve erişim anahtarı</a> gerekir. Kullanım kotası ve fiyatlandırması ayrıdır; yalnızca Uydu seçildiğinde bağlantı kurulur.</small>
   </details>
+  <div class="rota-map-toolbar">
+    <div class="rota-pick" role="group" aria-label="Haritada işaretlenecek nokta">
+      <button type="button" id="rotaPickOrigin" class="rota-secondary" aria-pressed="false">A · Başlangıç seç</button>
+      <button type="button" id="rotaPickDestination" class="rota-secondary" aria-pressed="false">B · Taşınmaz seç</button>
+    </div>
+    <div role="group" aria-label="Harita görünümü">
+      <button type="button" id="rotaStreet" class="rota-secondary" aria-pressed="true">Harita</button>
+      <button type="button" id="rotaSatellite" class="rota-secondary" aria-pressed="false">Uydu</button>
+    </div>
+    <button type="button" id="rotaReset" class="rota-secondary">↺ İki noktayı yeniden seç</button>
+    <p id="rotaPickStatus" role="status" aria-live="polite">A veya B düğmesine basıp haritada bir kez tıklayın. Nokta sabit kalır.</p>
+  </div>
   <div id="rotaMap" hidden></div>
   <button type="button" id="rotaMapLoad" class="rota-secondary">Haritayı aç / yeniden dene</button>
   <label class="rota-check"><input id="rotaConsent" type="checkbox"> Seçilen koordinatların OpenRouteService ile paylaşılmasına izin veriyorum; kişisel veri içeren konumlarda manuel tarif kullanacağım.</label>
