@@ -25,3 +25,7 @@
 
 .rota-pin{border:2px solid white;border-radius:50%;background:#1a237e;color:#fff;text-align:center;line-height:26px;font-size:14px;font-weight:800;box-shadow:0 2px 5px #0007}
 #rotaMapLoad{margin:8px 0}
+
+.rota-map-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}
+.rota-map-toolbar [role=group]{display:flex;gap:5px}
+.rota-map-toolbar #rotaReset{border:1px solid #c4c9e1}
