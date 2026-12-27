@@ -100,6 +100,13 @@ export function imageryTileURL(token) {
   return IMAGERY_URL+"/tile/{z}/{y}/{x}?token="+encodeURIComponent(token.trim());
 }
 function htmlEscape(value){return String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+// A map click commits at most one explicitly armed point, then disarms selection.
+export function applyPointPick(which, lat, lng, currentOrigin, currentDestination) {
+  if(which!=="origin"&&which!=="destination")return null;
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
+  const value=lat.toFixed(6)+", "+lng.toFixed(6);
+  return {origin:which==="origin"?value:currentOrigin,destination:which==="destination"?value:currentDestination,next:null};
+}
 function init() {
   const $=id=>document.getElementById(id);
   const dialog=$("rotaDialog");
@@ -107,7 +114,7 @@ function init() {
   const open=$("rotaAc"), calculate=$("rotaCalculate"), load=$("rotaMapLoad"), key=$("rotaKey"), consent=$("rotaConsent");
   const origin=$("rotaOrigin"), destination=$("rotaDestination"), result=$("rotaResult");
   const status=$("rotaStatus"), draft=$("rotaDraft"), verified=$("rotaVerified"), apply=$("rotaApply");
-  let map, marks=[], line, pick="origin", revision=0, mapLoading, controller=null;
+  let map, marks=[null,null], line, pick=null, revision=0, mapLoading, controller=null;
   let streetLayer,satelliteLayer,satelliteRequest=0;
   const satKey=$("rotaSatelliteKey"), remember=$("rotaRemember"), satRemember=$("rotaSatelliteRemember");
   const uid=()=>window.firebase?.auth()?.currentUser?.uid||"";
@@ -168,21 +175,28 @@ function init() {
     pick=which;
     $("rotaPickOrigin").setAttribute("aria-pressed",String(which==="origin"));
     $("rotaPickDestination").setAttribute("aria-pressed",String(which==="destination"));
+    $("rotaPickStatus").textContent=which==="origin"?"A · Başlangıç için haritada bir kez tıklayın.":which==="destination"?"B · Taşınmaz için haritada bir kez tıklayın.":"Haritada gezinme modu. Noktalar sabit; değiştirmek için A veya B seçin.";
+    if(map)map.getContainer().classList.toggle("rota-picking",Boolean(which));
   }
   function updateMarks(fit=false){
-    if(!map)return;
-    marks.forEach(m=>m.remove()); marks=[];
     const points=[];
     [origin,destination].forEach((input,i)=>{
-      try{
-        const p=parsePoint(input.value);
-        points.push([p.lat,p.lng]);
-        const icon=L.divIcon({className:"rota-pin",html:i?"B":"A",iconSize:[30,30],iconAnchor:[15,15]});
-        marks.push(L.marker([p.lat,p.lng],{icon,title:i?"Taşınmaz":"Başlangıç"}).addTo(map));
-      }catch{}
+      let p;
+      try{p=parsePoint(input.value);}catch{}
+      const button=$(i?"rotaPickDestination":"rotaPickOrigin");
+      button.textContent=(i?"B · Taşınmaz":"A · Başlangıç")+(p?" ✓ Değiştir":" seç");
+      if(!map)return;
+      if(!p){if(marks[i])marks[i].remove();marks[i]=null;return;}
+      const pair=[p.lat,p.lng];points.push(pair);
+      if(marks[i]){const pos=marks[i].getLatLng();if(pos.lat!==p.lat||pos.lng!==p.lng)marks[i].setLatLng(pair);}
+      else {
+        const icon=L.divIcon({className:i?"rota-pin rota-pin-b":"rota-pin rota-pin-a",html:i?"B":"A",iconSize:[32,32],iconAnchor:[16,16]});
+        marks[i]=L.marker(pair,{icon,title:i?"Taşınmaz (B)":"Başlangıç (A)",draggable:false,bubblingMouseEvents:false}).addTo(map);
+      }
     });
-    if(fit && points.length===2)map.fitBounds(points,{padding:[35,35],maxZoom:17});
-    else if(fit && points.length===1)map.setView(points[0],16);
+    if(!map)return;
+    if(fit&&points.length===2)map.fitBounds(points,{padding:[35,35],maxZoom:17});
+    else if(fit&&points.length===1)map.setView(points[0],16);
   }
   function onPointChanged(){
     clearResult();updateMarks();
@@ -220,13 +234,16 @@ function init() {
       streetLayer=L.tileLayer(tileUrl,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
       map.on("click",event=>{
         if(locked())return;
-        const field=pick==="origin"?origin:destination;
-        field.value=event.latlng.lat.toFixed(6)+", "+event.latlng.lng.toFixed(6);
+        const chosen=pick;
+        const next=applyPointPick(chosen,event.latlng.lat,event.latlng.lng,origin.value,destination.value);
+        if(!next)return;
+        if(chosen==="origin")origin.value=next.origin;else destination.value=next.destination;
+        select(next.next);
         onPointChanged();
-        if(pick==="origin")select("destination");
+        $("rotaPickStatus").textContent=chosen==="origin"?"A sabitlendi. Haritada gezinin, sonra B düğmesine basıp taşınmazı seçin.":"B sabitlendi. Güzergâhı hesaplayın veya A/B düğmesine basarak ilgili noktayı değiştirin.";
       });
-      updateMarks(true);
-      msg("A ve B noktalarını seçin. Başlangıç adını, API anahtarını ve paylaşım onayını girip hesaplayın.");
+      updateMarks(true);select(pick);
+      msg("A ve B düğmelerini ayrı ayrı kullanarak noktaları seçin, ardından güzergâhı hesaplayın.");
     }catch{
       $("rotaMap").hidden=true;
       msg("Harita açılamadı. Koordinatları elle girerek hesaplayabilir veya mevcut manuel tarif alanını kullanabilirsiniz.");
@@ -241,7 +258,7 @@ function init() {
       if(!key.value.trim()){$("rotaKeySettings").open=true;key.focus();throw new Error("OpenRouteService API anahtarı giriniz veya manuel tarif kullanınız.");}
       if(!consent.checked)throw new Error("Koordinat paylaşım onayı gereklidir.");
     }catch(error){msg(error.message);return;}
-    clearResult();
+    select(null);clearResult();
     const current=revision;
     const requestController=new AbortController();
     controller=requestController;calculate.disabled=true;
@@ -271,7 +288,7 @@ function init() {
   }
   open.addEventListener("click",()=>{
     if(locked())return;
-    dialog.showModal();
+    dialog.showModal();select(null);
     restore(key,remember,"ors");restore(satKey,satRemember,"imagery");
     $("rotaKeySettings").open=!key.value;
     $("rotaSatelliteSettings").open=false;
@@ -279,7 +296,7 @@ function init() {
   });
   $("rotaKapat").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>{
-    clearResult();street();key.value="";satKey.value="";consent.checked=false;
+    clearResult();select(null);street();key.value="";satKey.value="";consent.checked=false;
     msg("Haritadan iki nokta seçin veya koordinatları elle girin.");
   });
   load.addEventListener("click",startMap);
@@ -295,8 +312,8 @@ function init() {
   satRemember.addEventListener("change",()=>rememberToken(satKey,satRemember,"imagery"));
   $("rotaForget").addEventListener("click",()=>{tabToken("ors","");key.value="";remember.checked=false;clearResult();msg("Hatırlanan anahtar silindi.");});
   $("rotaSatelliteForget").addEventListener("click",()=>{tabToken("imagery","");satKey.value="";satRemember.checked=false;street();msg("Uydu anahtarı silindi.");});
-  $("rotaPickOrigin").addEventListener("click",()=>select("origin"));
-  $("rotaPickDestination").addEventListener("click",()=>select("destination"));
+  $("rotaPickOrigin").addEventListener("click",()=>{if(!locked())select(pick==="origin"?null:"origin");});
+  $("rotaPickDestination").addEventListener("click",()=>{if(!locked())select(pick==="destination"?null:"destination");});
   [origin,destination,$("rotaName")].forEach(el=>el.addEventListener("input",onPointChanged));
   key.addEventListener("input",()=>{clearResult();if(remember.checked)tabToken("ors","");});
   satKey.addEventListener("input",()=>{if(satRemember.checked)tabToken("imagery","");if(satelliteLayer)street();});
