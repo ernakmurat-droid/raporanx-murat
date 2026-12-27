@@ -916,11 +916,10 @@ function closeKonumHelp(){
   <div class="rota-head"><h2 id="rotaTitle">Haritadan ulaşım tarifi</h2><button type="button" id="rotaKapat" class="rota-secondary">Kapat</button></div>
   <p>Açık adresi değiştirmeden başlangıç ve taşınmaz noktalarını seçin. Sadece araç güzergâhı hesaplanır.</p>
   <details id="rotaKeySettings">
-    <summary>Google Haritalar bağlantısı</summary>
-    <label for="rotaKey">Web sitesi için kısıtlanmış Google Maps API anahtarı</label>
-    <input id="rotaKey" type="password" autocomplete="off" placeholder="Maps JavaScript API ve Routes API">
-    <button id="rotaMapLoad" type="button" class="rota-button">Haritayı aç</button>
-    <small>Anahtar kaydedilmez. Harita ve rota sorguları Google hesabınızda ücret doğurabilir.</small>
+    <summary>OpenRouteService bağlantısı (isteğe bağlı)</summary>
+    <label for="rotaKey">Kendi OpenRouteService API anahtarınız</label>
+    <input id="rotaKey" type="password" autocomplete="off" placeholder="HeiGIT Standard API anahtarı">
+    <small><a href="https://account.heigit.org/" target="_blank" rel="noopener noreferrer">Ücretsiz hesap ve API anahtarı alın</a>. Anahtar kaydedilmez ve yalnızca HeiGIT'e iletilir.</small>
   </details>
   <div class="rota-grid">
     <label>Başlangıç noktası adı<input id="rotaName" type="text" placeholder="Örn. Belediye binası"></label>
@@ -932,12 +931,15 @@ function closeKonumHelp(){
     </div>
   </div>
   <div id="rotaMap" hidden></div>
+  <button type="button" id="rotaMapLoad" class="rota-secondary">Haritayı aç / yeniden dene</button>
+  <label class="rota-check"><input id="rotaConsent" type="checkbox"> Seçilen koordinatların OpenRouteService ile paylaşılmasına izin veriyorum; kişisel veri içeren konumlarda manuel tarif kullanacağım.</label>
   <button type="button" id="rotaCalculate" class="rota-button" disabled>Güzergâhı hesapla</button>
-  <p id="rotaStatus" role="status" aria-live="polite">Haritayı açmak için Google Maps anahtarı gerekli.</p>
+  <p id="rotaStatus" role="status" aria-live="polite">Haritadan iki nokta seçin veya koordinatları elle girin. Otomatik tarif için API anahtarı gereklidir. Manuel tarif her zaman kullanılabilir.</p>
   <div id="rotaResult" hidden>
     <strong id="rotaDistance"></strong>
     <details><summary>Harita yönlendirme adımları</summary><ol id="rotaSteps"></ol></details>
     <label for="rotaDraft">Rapor metni taslağı (kontrol edip düzenleyin)</label>
+    <small>Otomatik güzergâh: © openrouteservice by HeiGIT | Data © OpenStreetMap contributors · CC BY-SA 4.0. Kaynak notu metne eklenir.</small>
     <textarea id="rotaDraft" rows="6"></textarea>
     <label class="rota-check"><input id="rotaVerified" type="checkbox"> Güzergâhı ve metni kontrol ettim.</label>
     <button type="button" id="rotaApply" class="rota-button" disabled>Ulaşım Tarifi alanına aktar</button>
