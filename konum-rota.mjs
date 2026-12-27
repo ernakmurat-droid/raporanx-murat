@@ -1,4 +1,6 @@
-// RaporanX: two-point route draft. Map key stays in memory, never in reports.
+// RaporanX: optional OpenRouteService directions. API keys remain in the current dialog only.
+export const ORS_URL = "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson";
+export const ATTRIBUTION = "Güzergâh kaynağı: © openrouteservice by HeiGIT | Data © OpenStreetMap contributors (https://www.openstreetmap.org/copyright), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); rapor için düzenlenmiştir.";
 export function parsePoint(value) {
   const match = String(value).trim().match(/^(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)$/);
   if (!match) throw new Error("Koordinatı enlem, boylam biçiminde giriniz.");
@@ -23,184 +25,216 @@ function passive(value) {
     .replace(/\bgirin(?:iz)?$/i, "girilir")
     .replace(/\bçıkın(?:ız)?$/i, "çıkılır");
 }
+
+export function routePayload(origin, destination) {
+  // GeoJSON uses longitude, latitude; the displayed coordinate fields use the opposite order.
+  return {coordinates:[[origin.lng,origin.lat],[destination.lng,destination.lat]],language:"tr",units:"m",instructions:true,instructions_format:"text",preference:"recommended"};
+}
+export function normalizeRoute(response) {
+  const feature = response?.features?.[0];
+  const properties = feature?.properties;
+  const coordinates = feature?.geometry?.coordinates;
+  const segments = properties?.segments;
+  const distanceMeters = properties?.summary?.distance;
+  if (!Array.isArray(segments) || !segments.length || !Number.isFinite(distanceMeters) || distanceMeters <= 0 ||
+      feature?.geometry?.type !== "LineString" || !Array.isArray(coordinates) || coordinates.length < 2 ||
+      coordinates.some(p => !Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1]) || Math.abs(p[0]) > 180 || Math.abs(p[1]) > 90)) {
+    throw new Error("Servis geçerli bir güzergâh döndürmedi.");
+  }
+  return {distanceMeters, path:coordinates.map(p=>[p[1],p[0]]),
+    legs:segments.map(segment=>({steps:(Array.isArray(segment.steps)?segment.steps:[]).map(step=>({
+      instructions:step.instruction,distanceMeters:step.distance,type:step.type
+    }))}))};
+}
+export function withAttribution(text) {
+  const clean=String(text||"").trim();
+  return clean.endsWith(ATTRIBUTION) ? clean : clean + "\n\n" + ATTRIBUTION;
+}
 export function makeDraft(name, route) {
   const all = (route.legs || []).flatMap(leg => leg.steps || []);
   if (!all.length || !Number.isFinite(route.distanceMeters) || route.distanceMeters <= 0) {
     throw new Error("Geçerli bir araç güzergâhı bulunamadı.");
   }
-  // Do not silently drop turns, names or distances. Missing instructions require manual checking.
-  const steps = all.map(step => {
+  const steps = [];
+  for (const step of all) {
     const instruction = passive(step.instructions);
     const meters = step.distanceMeters;
     if (!instruction || !Number.isFinite(meters) || meters < 0) {
       throw new Error("Güzergâh adımlarında eksik bilgi var. Ulaşım tarifini elle giriniz.");
     }
-    return instruction + (meters > 0 ? " (yaklaşık " + distanceText(meters) + ")" : "");
-  });
-  return {
-    steps,
-    text: "Taşınmaza ulaşım, " + (plain(name) || "işaretlenen başlangıç noktası") +
+    // Type 10 is arrival at the snapped road point, not proof of the property entrance.
+    if (step.type===10 && meters===0) continue;
+    steps.push(instruction + (meters > 0 ? " (yaklaşık " + distanceText(meters) + ")" : ""));
+  }
+  if (!steps.length) throw new Error("Güzergâh adımları bulunamadı.");
+  return {steps,text:withAttribution("Taşınmaza ulaşım, " + (plain(name) || "işaretlenen başlangıç noktası") +
       " referans alınarak sağlanmaktadır. İzlenen araç güzergâhı sırasıyla şöyledir: " +
       steps.join("; ") +
       ". Toplam yol mesafesi yaklaşık " + distanceText(route.distanceMeters) +
-      " olup güzergâh sonunda taşınmazın yakınına ulaşılmaktadır."
-  };
+      " olup güzergâh sonunda taşınmazın yakınına ulaşılmaktadır.")};
 }
-
+export async function requestRoute(key, origin, destination, signal, fetcher=fetch) {
+  if (!key.trim()) throw new Error("OpenRouteService API anahtarı giriniz.");
+  const response = await fetcher(ORS_URL,{method:"POST",headers:{"Authorization":key.trim(),"Content-Type":"application/json","Accept":"application/geo+json, application/json"},body:JSON.stringify(routePayload(origin,destination)),signal,cache:"no-store"});
+  if (!response.ok) {
+    if (response.status===401 || response.status===403) throw new Error("API anahtarını ve erişim yetkisini kontrol edin.");
+    if (response.status===429) throw new Error("Servis kotası doldu. Daha sonra deneyin.");
+    if (response.status===400 || response.status===404) throw new Error("Koordinatlar arasında uygun araç yolu bulunamadı.");
+    throw new Error("Servis geçici olarak kullanılamıyor.");
+  }
+  return normalizeRoute(await response.json());
+}
 function init() {
-  const $ = id => document.getElementById(id);
-  const dialog = $("rotaDialog");
-  if (!dialog) return;
-  const open = $("rotaAc"), calculate = $("rotaCalculate"), load = $("rotaMapLoad");
-  const origin = $("rotaOrigin"), destination = $("rotaDestination"), result = $("rotaResult");
-  const status = $("rotaStatus"), draft = $("rotaDraft"), verified = $("rotaVerified"), apply = $("rotaApply");
-  let map, Route, marks = [], lines = [], pick = "origin", busy = false, revision = 0, loading = null;
-  const msg = value => { status.textContent = value; };
-  const show = (id, flag) => { $(id).hidden = !flag; };
-  const locked = () => open.disabled || $("ulasimTarifi").disabled;
-  const clearResult = () => {
+  const $=id=>document.getElementById(id);
+  const dialog=$("rotaDialog");
+  if(!dialog)return;
+  const open=$("rotaAc"), calculate=$("rotaCalculate"), load=$("rotaMapLoad"), key=$("rotaKey"), consent=$("rotaConsent");
+  const origin=$("rotaOrigin"), destination=$("rotaDestination"), result=$("rotaResult");
+  const status=$("rotaStatus"), draft=$("rotaDraft"), verified=$("rotaVerified"), apply=$("rotaApply");
+  let map, marks=[], line, pick="origin", revision=0, mapLoading, controller=null;
+  const msg=value=>status.textContent=value;
+  const locked=()=>open.disabled || $("ulasimTarifi").disabled;
+  function clearResult(){
     revision++;
-    result.hidden = true;
-    draft.value = "";
-    verified.checked = false;
-    apply.disabled = true;
-    lines.forEach(line => line.setMap(null)); lines = [];
-  };
-  function select(which) {
-    pick = which;
-    $("rotaPickOrigin").setAttribute("aria-pressed", String(pick === "origin"));
-    $("rotaPickDestination").setAttribute("aria-pressed", String(pick === "destination"));
+    controller?.abort();
+    controller=null;
+    calculate.disabled=false;
+    result.hidden=true;
+    draft.value="";
+    verified.checked=false;
+    apply.disabled=true;
+    if(line){line.remove();line=null;}
   }
-  function updateMarks(fit = false) {
-    if (!map) return;
-    marks.forEach(m => m.setMap(null)); marks = [];
-    const bounds = new google.maps.LatLngBounds();
-    [origin, destination].forEach((input, i) => {
-      try {
-        const position = parsePoint(input.value);
-        marks.push(new google.maps.Marker({map, position, label: i ? "B" : "A", title: i ? "Taşınmaz" : "Başlangıç"}));
-        bounds.extend(position);
-      } catch {}
+  function select(which){
+    pick=which;
+    $("rotaPickOrigin").setAttribute("aria-pressed",String(which==="origin"));
+    $("rotaPickDestination").setAttribute("aria-pressed",String(which==="destination"));
+  }
+  function updateMarks(fit=false){
+    if(!map)return;
+    marks.forEach(m=>m.remove()); marks=[];
+    const points=[];
+    [origin,destination].forEach((input,i)=>{
+      try{
+        const p=parsePoint(input.value);
+        points.push([p.lat,p.lng]);
+        const icon=L.divIcon({className:"rota-pin",html:i?"B":"A",iconSize:[30,30],iconAnchor:[15,15]});
+        marks.push(L.marker([p.lat,p.lng],{icon,title:i?"Taşınmaz":"Başlangıç"}).addTo(map));
+      }catch{}
     });
-    if (fit && marks.length === 2) map.fitBounds(bounds, 55);
-    else if (fit && marks.length === 1) { map.setCenter(marks[0].getPosition()); map.setZoom(17); }
+    if(fit && points.length===2)map.fitBounds(points,{padding:[35,35],maxZoom:17});
+    else if(fit && points.length===1)map.setView(points[0],16);
   }
-  function onPointChanged() {
-    clearResult();
-    updateMarks();
-    if (map) msg("Noktalar değişti. Yeni güzergâhı hesaplayabilirsiniz.");
+  function onPointChanged(){
+    clearResult();updateMarks();
+    msg("Noktalar değişti. Yeni güzergâhı hesaplayabilirsiniz.");
   }
-  function loadGoogle(key) {
-    if (window.google?.maps?.importLibrary) return Promise.resolve();
-    if (loading) return loading;
-    loading = new Promise((resolve, reject) => {
-      const tag = document.createElement("script");
-      const callback = "__raporanxMapsReady";
-      const cleanup = () => { delete window[callback]; clearTimeout(timer); };
-      const fail = () => { cleanup(); tag.remove(); reject(new Error("Google Haritalar yüklenemedi. Anahtarı, API izinlerini ve internet bağlantısını kontrol edin.")); };
-      const timer = setTimeout(fail, 20000);
-      window[callback] = () => { cleanup(); resolve(); };
-      window.gm_authFailure = () => {
-        msg("Google Haritalar yetkilendirmesi başarısız. Anahtarı ve izinleri kontrol edip sayfayı yeniden açın.");
-        calculate.disabled = true;
-      };
-      tag.async = true;
-      tag.src = "https://maps.googleapis.com/maps/api/js?" + new URLSearchParams({key, v:"weekly", language:"tr", region:"TR", loading:"async", callback});
-      tag.onerror = fail;
-      document.head.appendChild(tag);
-    }).catch(error => { loading = null; throw error; });
-    return loading;
+  function assets(){
+    if(window.L?.map)return Promise.resolve();
+    if(mapLoading)return mapLoading;
+    mapLoading=new Promise((resolve,reject)=>{
+      const css=document.createElement("link");
+      css.rel="stylesheet";css.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+      css.integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";css.crossOrigin="anonymous";
+      const script=document.createElement("script");
+      script.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      script.integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";script.crossOrigin="anonymous";
+      let cssReady=false, jsReady=false, settled=false;
+      const timer=setTimeout(fail,15000);
+      function fail(){if(settled)return;settled=true;clearTimeout(timer);css.remove();script.remove();reject(new Error("Harita yüklenemedi."));}
+      function finish(){if(!settled&&cssReady&&jsReady){settled=true;clearTimeout(timer);resolve();}}
+      css.onload=()=>{cssReady=true;finish();};script.onload=()=>{jsReady=true;finish();};css.onerror=script.onerror=fail;
+      document.head.append(css,script);
+    }).catch(e=>{mapLoading=null;throw e;});
+    return mapLoading;
   }
-  async function startMap() {
-    if (locked() || busy) return;
-    if (map) return;
-    const key = $("rotaKey").value.trim() || String(window.RAPORANX_MAPS_BROWSER_KEY || "").trim();
-    if (!key && !window.google?.maps?.importLibrary) { msg("Kısıtlanmış web API anahtarı giriniz."); return; }
-    load.disabled = true;
-    msg("Google Haritalar açılıyor…");
-    try {
-      await loadGoogle(key);
-      const [{Map}, routes] = await Promise.all([google.maps.importLibrary("maps"), google.maps.importLibrary("routes"), google.maps.importLibrary("marker")]);
-      Route = routes.Route;
-      if (!Route?.computeRoutes) throw new Error("Routes API kullanılamıyor.");
-      show("rotaMap", true);
-      map = new Map($("rotaMap"), {center:{lat:39, lng:35}, zoom:6, mapTypeControl:true, streetViewControl:false});
-      map.addListener("click", event => {
-        if (locked()) return;
-        const field = pick === "origin" ? origin : destination;
-        field.value = event.latLng.lat().toFixed(6) + ", " + event.latLng.lng().toFixed(6);
+  async function startMap(){
+    if(locked())return;
+    if(map){map.invalidateSize();updateMarks(true);return;}
+    load.disabled=true;
+    try{
+      await assets();
+      if(!dialog.open||locked())return;
+      $("rotaMap").hidden=false;
+      map=L.map($("rotaMap")).setView([39,35],6);
+      const tileUrl=window.RAPORANX_OSM_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+      L.tileLayer(tileUrl,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+      map.on("click",event=>{
+        if(locked())return;
+        const field=pick==="origin"?origin:destination;
+        field.value=event.latlng.lat.toFixed(6)+", "+event.latlng.lng.toFixed(6);
         onPointChanged();
-        if (pick === "origin") select("destination");
+        if(pick==="origin")select("destination");
       });
       updateMarks(true);
-      $("rotaKey").value = "";
-      $("rotaKeySettings").open = false;
-      calculate.disabled = false;
-      msg("Haritadan A ve B noktalarını seçin veya elle koordinat girin.");
-    } catch {
-      msg("Harita açılamadı. API anahtarını, Maps JavaScript API / Routes API izinlerini ve faturalandırmayı kontrol edin.");
-      load.disabled = false;
-    }
+      msg("A ve B noktalarını seçin. Başlangıç adını, API anahtarını ve paylaşım onayını girip hesaplayın.");
+    }catch{
+      $("rotaMap").hidden=true;
+      msg("Harita açılamadı. Koordinatları elle girerek hesaplayabilir veya mevcut manuel tarif alanını kullanabilirsiniz.");
+    }finally{load.disabled=false;}
   }
-  async function compute() {
-    if (!map || !Route || busy || locked()) return;
-    let a, b;
-    try {
-      a = parsePoint(origin.value); b = parsePoint(destination.value);
-      if (a.lat === b.lat && a.lng === b.lng) throw new Error("Başlangıç ve taşınmaz noktaları farklı olmalıdır.");
-    } catch (error) { msg(error.message); return; }
+  async function compute(){
+    if(controller||locked())return;
+    let a,b;
+    try{
+      a=parsePoint(origin.value);b=parsePoint(destination.value);
+      if(a.lat===b.lat&&a.lng===b.lng)throw new Error("Başlangıç ve taşınmaz noktaları farklı olmalıdır.");
+      if(!key.value.trim()){$("rotaKeySettings").open=true;key.focus();throw new Error("OpenRouteService API anahtarı giriniz veya manuel tarif kullanınız.");}
+      if(!consent.checked)throw new Error("Koordinat paylaşım onayı gereklidir.");
+    }catch(error){msg(error.message);return;}
     clearResult();
-    const current = revision;
-    busy = true; calculate.disabled = true;
+    const current=revision;
+    const requestController=new AbortController();
+    controller=requestController;calculate.disabled=true;
+    const timer=setTimeout(()=>requestController.abort(),25000);
     msg("Araç güzergâhı hesaplanıyor…");
-    try {
-      const response = await Route.computeRoutes({origin:a,destination:b,travelMode:"DRIVING",routingPreference:"TRAFFIC_UNAWARE",language:"tr",region:"TR",fields:["path","distanceMeters","legs.steps.instructions","legs.steps.distanceMeters"]});
-      if (revision !== current || !dialog.open || locked()) return;
-      const route = response.routes?.[0];
-      if (!route) throw new Error("Güzergâh bulunamadı.");
-      const data = makeDraft($("rotaName").value, route);
-      lines = route.createPolylines();
-      lines.forEach(line => line.setMap(map));
-      const bounds = new google.maps.LatLngBounds();
-      bounds.extend(a); bounds.extend(b);
-      (route.path || []).forEach(p => bounds.extend({lat:p.lat,lng:p.lng}));
-      map.fitBounds(bounds, 55);
-      $("rotaDistance").textContent = "Toplam yol mesafesi: " + distanceText(route.distanceMeters) + " · Kaynak: Google Maps";
-      $("rotaSteps").replaceChildren(...data.steps.map(s => {const li = document.createElement("li"); li.textContent = s; return li;}));
-      draft.value = data.text; result.hidden = false;
-      msg("Taslak oluşturuldu. Yolun ve taşınmaz girişinin doğruluğunu saha bilgilerinize göre kontrol edin.");
-    } catch (error) {
-      if (revision === current) msg("Güzergâh oluşturulamadı. " + (error?.message || "API ayarlarını kontrol edin."));
-    } finally {
-      busy = false;
-      calculate.disabled = !map;
+    try{
+      const route=await requestRoute(key.value,a,b,requestController.signal);
+      if(revision!==current||!dialog.open||locked())return;
+      const data=makeDraft($("rotaName").value,route);
+      if(map){
+        line=L.polyline(route.path,{color:"#1a56db",weight:5}).addTo(map);
+        map.fitBounds(line.getBounds(),{padding:[35,35],maxZoom:18});
+      }
+      $("rotaDistance").textContent="Toplam yol mesafesi: "+distanceText(route.distanceMeters)+" · Kaynak: OpenRouteService";
+      $("rotaSteps").replaceChildren(...data.steps.map(s=>{const li=document.createElement("li");li.textContent=s;return li;}));
+      draft.value=data.text;result.hidden=false;
+      msg("Taslak oluşturuldu. Yol isimlerini, dönüşleri ve taşınmaz girişini saha bilginize göre doğrulayın.");
+    }catch(error){
+      if(revision===current){
+        msg((error?.name==="AbortError"?"Rota sorgusu zaman aşımına uğradı.":error?.message||"Güzergâh oluşturulamadı.")+" Manuel ulaşım tarifi kullanılabilir.");
+      }
+    }finally{
+      clearTimeout(timer);
+      if(controller===requestController){controller=null;calculate.disabled=false;}
     }
   }
-
-  open.addEventListener("click", () => {
-    if (locked()) return;
+  open.addEventListener("click",()=>{
+    if(locked())return;
     dialog.showModal();
-    if (!map) {
-      $("rotaKeySettings").open = true;
-      if (window.RAPORANX_MAPS_BROWSER_KEY || window.google?.maps?.importLibrary) startMap();
-    } else { google.maps.event.trigger(map,"resize"); updateMarks(true); }
+    $("rotaKeySettings").open=true;
+    startMap();
   });
-  $("rotaKapat").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => { clearResult(); if (map) msg("Güzergâhı yeniden hesaplayabilirsiniz."); });
-  load.addEventListener("click", startMap);
-  $("rotaPickOrigin").addEventListener("click", () => select("origin"));
-  $("rotaPickDestination").addEventListener("click", () => select("destination"));
-  [origin,destination,$("rotaName")].forEach(el => el.addEventListener("input", onPointChanged));
-  calculate.addEventListener("click", compute);
-  verified.addEventListener("change", () => { apply.disabled = !verified.checked || !draft.value.trim(); });
-  draft.addEventListener("input", () => { verified.checked = false; apply.disabled = true; });
-  apply.addEventListener("click", () => {
-    if (locked() || result.hidden || !verified.checked || !draft.value.trim()) return;
-    const field = $("ulasimTarifi");
-    if (field.value.trim() && !window.confirm("Mevcut ulaşım tarifi yeni metinle değiştirilsin mi?")) return;
-    field.value = draft.value.trim();
-    field.dispatchEvent(new Event("input", {bubbles:true}));
-    dialog.close(); field.focus();
+  $("rotaKapat").addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("close",()=>{
+    clearResult();key.value="";consent.checked=false;
+    msg("Haritadan iki nokta seçin veya koordinatları elle girin.");
+  });
+  load.addEventListener("click",startMap);
+  $("rotaPickOrigin").addEventListener("click",()=>select("origin"));
+  $("rotaPickDestination").addEventListener("click",()=>select("destination"));
+  [origin,destination,$("rotaName"),key].forEach(el=>el.addEventListener("input",onPointChanged));
+  consent.addEventListener("change",()=>{if(!consent.checked)clearResult();});
+  calculate.addEventListener("click",compute);
+  verified.addEventListener("change",()=>apply.disabled=!verified.checked||!draft.value.trim());
+  draft.addEventListener("input",()=>{verified.checked=false;apply.disabled=true;});
+  apply.addEventListener("click",()=>{
+    if(locked()||result.hidden||!verified.checked||!draft.value.trim())return;
+    const field=$("ulasimTarifi");
+    if(field.value.trim()&&!window.confirm("Mevcut ulaşım tarifi yeni metinle değiştirilsin mi?"))return;
+    field.value=withAttribution(draft.value);
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+    dialog.close();field.focus();
   });
 }
-if (typeof document !== "undefined") init();
+if(typeof document!=="undefined")init();
