@@ -9,3 +9,15 @@ test("missing or invalid route rejected",()=>{assert.throws(()=>normalizeRoute({
 test("metric units and attribution idempotence",()=>{assert.equal(distanceText(340),"340 m");assert.equal(distanceText(1250),"1,25 km");assert.equal(withAttribution(withAttribution("Metin")),withAttribution("Metin"));});
 test("request sends only coordinates, not names or report data; header contains key",async()=>{const result=await requestRoute("unit-test-token",{lat:41.1,lng:31.2},{lat:41.2,lng:31.3},undefined,async(url,options)=>{assert.equal(url,ORS_URL);assert.equal(options.headers.Authorization,"unit-test-token");assert.equal(options.method,"POST");assert.deepEqual(Object.keys(JSON.parse(options.body)).sort(),["coordinates","instructions","instructions_format","language","preference","units"]);assert(!url.includes("unit-test-token"));return {ok:true,json:async()=>fixture};});assert.equal(result.distanceMeters,1250);});
 test("quota, access denied and missing key fail safely",async()=>{const fake=status=>async()=>({ok:false,status});const a={lat:41,lng:31},b={lat:42,lng:32};await assert.rejects(requestRoute("key",a,b,undefined,fake(429)),/kotası/);await assert.rejects(requestRoute("key",a,b,undefined,fake(403)),/erişim/);await assert.rejects(requestRoute("",a,b,undefined,()=>{throw Error("must not call");}),/anahtarı/);});
+
+import {sessionToken,imageryTileURL} from "./konum-rota.mjs";
+test("session key isolated by user and provider, opt-in and removable",()=>{
+ const entries=new Map; const storage={getItem:k=>entries.get(k),setItem:(k,v)=>entries.set(k,v),removeItem:k=>entries.delete(k)};
+ sessionToken(storage,"u1","ors","token");assert.equal(sessionToken(storage,"u1","ors"),"token");
+ assert.equal(sessionToken(storage,"u2","ors"),"");assert.equal(sessionToken(storage,"u1","imagery"),"");
+ sessionToken(storage,"u1","ors","");assert.equal(sessionToken(storage,"u1","ors"),"");
+});
+test("satellite endpoint accepts only ArcGIS URL and encodes key",()=>{
+ assert.match(imageryTileURL("test token"),/^https:\/\/ibasemaps-api\.arcgis\.com\/.*\?token=test%20token$/);
+ assert.throws(()=>imageryTileURL(" "));
+});
