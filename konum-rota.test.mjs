@@ -21,3 +21,15 @@ test("satellite endpoint accepts only ArcGIS URL and encodes key",()=>{
  assert.match(imageryTileURL("test token"),/^https:\/\/ibasemaps-api\.arcgis\.com\/.*\?token=test%20token$/);
  assert.throws(()=>imageryTileURL(" "));
 });
+import {applyPointPick} from "./konum-rota.mjs";
+test("A and B lock independently and incidental clicks do not move points",()=>{
+ const a=applyPointPick("origin",41.1,31.2,"","");
+ assert.equal(a.origin,"41.100000, 31.200000");assert.equal(a.destination,"");assert.equal(a.next,null);
+ assert.equal(applyPointPick(a.next,41.5,31.9,a.origin,a.destination),null);
+ const b=applyPointPick("destination",41.2,31.3,a.origin,a.destination);
+ assert.equal(b.origin,a.origin);assert.equal(b.destination,"41.200000, 31.300000");assert.equal(b.next,null);
+ const moveA=applyPointPick("origin",41.3,31.4,b.origin,b.destination);
+ assert.equal(moveA.destination,b.destination);assert.equal(moveA.origin,"41.300000, 31.400000");
+ const moveB=applyPointPick("destination",41.4,31.5,moveA.origin,moveA.destination);
+ assert.equal(moveB.origin,moveA.origin);assert.equal(moveB.destination,"41.400000, 31.500000");
+});
