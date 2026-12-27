@@ -43,35 +43,79 @@ export function normalizeRoute(response) {
   }
   return {distanceMeters, path:coordinates.map(p=>[p[1],p[0]]),
     legs:segments.map(segment=>({steps:(Array.isArray(segment.steps)?segment.steps:[]).map(step=>({
-      instructions:step.instruction,distanceMeters:step.distance,type:step.type
+      instructions:step.instruction,name:step.name,distanceMeters:step.distance,type:step.type
     }))}))};
 }
 export function withAttribution(text) {
   const clean=String(text||"").trim();
   return clean.endsWith(ATTRIBUTION) ? clean : clean + "\n\n" + ATTRIBUTION;
 }
+// Use structured road names and maneuver types for the valuation narrative.
+// Keep the original instructions separate for route verification.
+function roadName(value) {
+  const name=plain(value);
+  return /^(?:[-–—]+|unknown|unnamed|isimsiz|adsız)$/i.test(name) ? "" : name;
+}
+function roadGroups(steps) {
+  const groups=[];
+  for (const step of steps) {
+    const road=roadName(step.name);
+    const last=groups[groups.length-1];
+    // Merge successive stretches of the same named road, not turns, U-turns or roundabouts.
+    if (road && last && road.toLocaleLowerCase("tr-TR")===last.road.toLocaleLowerCase("tr-TR")
+        && [6,12,13].includes(step.type) && ![7,8,9].includes(last.type)) {
+      last.meters+=step.distanceMeters;
+    } else {
+      groups.push({road,meters:step.distanceMeters,type:step.type,instruction:step.instructions});
+    }
+  }
+  return groups;
+}
+function reportStretch(group) {
+  const road=group.road ? group.road+" üzerinde" : "yol boyunca";
+  const distance=group.meters>0 ? "yaklaşık "+distanceText(group.meters)+" " : "";
+  const movement=({0:"sola dönülerek ",1:"sağa dönülerek ",2:"keskin bir sola dönüş yapılarak ",
+    3:"keskin bir sağa dönüş yapılarak ",4:"hafif sola dönülerek ",5:"hafif sağa dönülerek ",
+    7:"dönel kavşaktan geçilerek ",8:"kavşaktan çıkılarak ",9:"geri dönülerek ",
+    12:"sol yöndeki yol izlenerek ",13:"sağ yöndeki yol izlenerek "})[group.type]||"";
+  // Only add a cardinal direction if the service explicitly supplied one at departure.
+  const direction=group.type===11 ? plain(group.instruction).match(/(kuzeydoğu|kuzeybatı|güneydoğu|güneybatı|kuzey|güney|doğu|batı) (?:tarafına|yönüne|istikametine) doğru/i)?.[1] : "";
+  return movement+road+" "+(direction ? direction.toLocaleLowerCase("tr-TR")+" istikametinde " : "")+distance.trimEnd();
+}
 export function makeDraft(name, route) {
   const all = (route.legs || []).flatMap(leg => leg.steps || []);
   if (!all.length || !Number.isFinite(route.distanceMeters) || route.distanceMeters <= 0) {
     throw new Error("Geçerli bir araç güzergâhı bulunamadı.");
   }
-  const steps = [];
+  const steps = [], stretches=[];
   for (const step of all) {
     const instruction = passive(step.instructions);
     const meters = step.distanceMeters;
     if (!instruction || !Number.isFinite(meters) || meters < 0) {
       throw new Error("Güzergâh adımlarında eksik bilgi var. Ulaşım tarifini elle giriniz.");
     }
-    // Type 10 is arrival at the snapped road point, not proof of the property entrance.
+    // Arrival is only at the snapped road point, not proof of the property entrance.
     if (step.type===10 && meters===0) continue;
     steps.push(instruction + (meters > 0 ? " (yaklaşık " + distanceText(meters) + ")" : ""));
+    stretches.push(step);
   }
   if (!steps.length) throw new Error("Güzergâh adımları bulunamadı.");
-  return {steps,text:withAttribution("Taşınmaza ulaşım, " + (plain(name) || "işaretlenen başlangıç noktası") +
-      " referans alınarak sağlanmaktadır. İzlenen araç güzergâhı sırasıyla şöyledir: " +
-      steps.join("; ") +
-      ". Toplam yol mesafesi yaklaşık " + distanceText(route.distanceMeters) +
-      " olup güzergâh sonunda taşınmazın yakınına ulaşılmaktadır.")};
+  const groups=roadGroups(stretches);
+  const reference=plain(name).replace(/[.!?]+$/,"") || "işaretlenen başlangıç noktası";
+  const sentences=[];
+  // Limit each sentence to two meaningful road stretches; avoid a navigation-style list.
+  for(let i=0;i<groups.length;i+=2){
+    const prefix=i===0 ? "Başlangıç noktasından " : "Devamında ";
+    const pair=groups.slice(i,i+2);
+    const first=reportStretch(pair[0]).trim();
+    const end=i+pair.length===groups.length;
+    const closing=end ? " ilerlenerek taşınmazın yakın çevresine ulaşılmaktadır." : " ilerlenmektedir.";
+    sentences.push(prefix+first+(pair.length===2?" ilerlenmekte, ardından "+reportStretch(pair[1]).trim():"")+closing);
+  }
+  const narrative="Değerleme konusu taşınmaza ulaşımda "+reference+" referans alınmaktadır. "+
+    sentences.join(" ")+" "+
+    "Toplam araç yolu mesafesi yaklaşık "+distanceText(route.distanceMeters)+" olarak hesaplanmıştır.";
+  return {steps,text:withAttribution(narrative)};
 }
 export async function requestRoute(key, origin, destination, signal, fetcher=fetch) {
   if (!key.trim()) throw new Error("OpenRouteService API anahtarı giriniz.");
@@ -276,7 +320,7 @@ function init() {
       $("rotaDistance").textContent="Toplam yol mesafesi: "+distanceText(route.distanceMeters)+" · Kaynak: OpenRouteService";
       $("rotaSteps").replaceChildren(...data.steps.map(s=>{const li=document.createElement("li");li.textContent=s;return li;}));
       draft.value=data.text;result.hidden=false;
-      msg("Taslak oluşturuldu. Yol isimlerini, dönüşleri ve taşınmaz girişini saha bilginize göre doğrulayın.");
+      msg("Rapor dilinde taslak oluşturuldu. Yol isimlerini, dönüşleri ve taşınmaz girişini saha bilginize göre doğrulayın.");
     }catch(error){
       if(revision===current){
         msg((error?.name==="AbortError"?"Rota sorgusu zaman aşımına uğradı.":error?.message||"Güzergâh oluşturulamadı.")+" Manuel ulaşım tarifi kullanılabilir.");
