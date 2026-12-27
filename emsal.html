@@ -657,7 +657,19 @@
   font-weight:900;
   cursor:pointer;
 }
-  </style>
+  
+    #degerlemeKart{scroll-margin-top:155px}
+    .valuation-jump{display:inline-flex;align-items:center;justify-content:center;border:1px solid #c5cae9;border-radius:8px;color:#1a237e;background:#eef0ff;padding:9px 12px;font-size:13px;font-weight:750;text-decoration:none}
+    .insaat-toggle{padding:11px 13px;margin:14px 0 0;border-radius:10px;cursor:pointer;align-items:flex-start}
+    .insaat-toggle input{width:20px;height:20px;flex:0 0 20px;margin:2px 0 0;accent-color:#e65100;cursor:pointer}
+    .insaat-toggle label{flex:1;cursor:pointer;line-height:1.4;font-size:14px}
+    .insaat-toggle small{display:block;color:#73512f;font-weight:500;font-size:12px;margin-top:3px}
+    .insaat-details{margin-top:9px;padding:12px;border:1px solid #ffe0b2;border-radius:10px;background:#fffbf4}
+    .insaat-details .hint{font-size:12px;color:#63523d;margin:5px 0 0;line-height:1.4}
+    #insaatYasalDetay{grid-column:1/-1}
+    @media(max-width:600px){#degerlemeKart{scroll-margin-top:170px}}
+
+</style>
 
   <link rel="stylesheet" href="/module-form.css">
 </head>
@@ -698,6 +710,7 @@
   <div class="bbbar">
     <div style="font-weight:900; color:var(--primary);">Bağımsız Bölüm Seç:</div>
     <div class="bbTabs" id="bbTabs"></div>
+    <a class="valuation-jump" href="#degerlemeKart">Değerleme ve inşaat seviyesi ↓</a>
     <div class="hint" style="font-size:11px; color:#c62828; margin-top:5px; width:100%;">
       Not: Her BB için birim fiyatı girip “Analizi Kaydet” demelisiniz.
     </div>
@@ -960,23 +973,7 @@
     </div>
   </div>
 
-  <div class="insaat-toggle">
-    <input type="checkbox" id="chkinsaat" onchange="toggleInsaat(); finalHesapla();">
-    <label for="chkinsaat" style="cursor:pointer;">İnşaat Seviyeli (Mevcut Durum) Değerleme Yap</label>
-  </div>
-
-  <div id="insaatdetay" class="card hidden">
-    <div class="grid-form">
-      <div class="input-group"><label>Mevcut İnşaat Seviyesi (%)</label><input type="number" id="inpseviye" value="81" oninput="finalHesapla()"></div>
-      <div class="input-group">
-        <label>Eksik İmalat (TL)</label>
-        <input type="text" id="inpeksikmask" oninput="formatMoneyInput(this); finalHesapla();">
-        <input type="hidden" id="inpeksik">
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
+  <div class="card" id="degerlemeKart">
     <div class="section-title">2. Değerleme ve Birim Analizi (SEÇİLİ BB: <span id="activeBBTitle">...</span>)</div>
     <div class="grid-form">
       <div class="input-group">
@@ -997,12 +994,35 @@
       </div>
       <div class="input-group">
         <label>Proje Dışı İlave Alan (m²)</label>
-        <input type="number" id="inpprojedisi" oninput="finalHesapla()">
+        <input type="number" id="inpprojedisi" min="0" step="any" oninput="toggleInsaat(); finalHesapla()">
       </div>
       <div class="input-group">
         <label>İlave Alan Birim Değeri (TL/m²)</label>
         <input type="text" id="inpprojebirimmask" oninput="formatMoneyInput(this); finalHesapla();"><input type="hidden" id="inpprojebirim">
       </div>
+    </div>
+    <div class="insaat-toggle">
+      <input type="checkbox" id="chkinsaat" onchange="toggleInsaat(); finalHesapla();">
+      <label for="chkinsaat">İnşaat Seviyeli (Mevcut Durum) Değerleme Yap
+        <small>Tamamlanmamış taşınmaz için işaretleyin; inşaat seviyesi ve eksik imalat tutarını girin.</small>
+      </label>
+    </div>
+    <div id="insaatdetay" class="insaat-details hidden">
+      <div class="grid-form">
+        <div class="input-group"><label for="inpseviye">Mevcut İnşaat Seviyesi (%)</label><input type="number" id="inpseviye" min="0" max="100" step="any" placeholder="Örn. 85" oninput="finalHesapla()"></div>
+        <div class="input-group">
+          <label for="inpeksikmask">Toplam Eksik İmalat Tutarı (TL)</label>
+          <input type="text" id="inpeksikmask" inputmode="numeric" placeholder="Örn. 450.000" oninput="formatMoneyInput(this); finalHesapla();">
+          <input type="hidden" id="inpeksik">
+        </div>
+        <div class="input-group hidden" id="insaatYasalDetay">
+          <label for="inpeksikyasalmask">Toplam eksik imalatın yasal alana ait kısmı (TL)</label>
+          <input type="text" id="inpeksikyasalmask" inputmode="numeric" placeholder="Yasal kısım (ör. 300.000)" oninput="formatMoneyInput(this); finalHesapla();">
+          <input type="hidden" id="inpeksikyasal">
+          <p class="hint">İlave alan da bulunduğunda yasal ve mevcut durum değerlerini ayrı hesaplamak için eksik imalatın yasal alana ait kısmını belirtin. Yasal alanda eksik imalat yoksa 0 girin.</p>
+        </div>
+      </div>
+      <p class="hint">Yüzde bilgi amaçlıdır; değer, tamamlanmış değerden girilen eksik imalat tutarı düşülerek hesaplanır.</p>
     </div>
   </div>
 
@@ -1064,8 +1084,10 @@
 
     const ref = db.collection("users").doc(uid).collection("reports").doc(String(rid));
     _unsubLive = ref.onSnapshot((snap)=>{
-      if(!snap.exists) return;
+      if(!snap.exists||snap.metadata?.hasPendingWrites) return;
       const cloudReport = snap.data() || {};
+      const localReport=findReport().report;
+      if(Number(localReport?.updatedAtMs||0)>Number(cloudReport.updatedAtMs||0))return;
       upsertLocalReport(cloudReport);
 
       renderBBTabs();
@@ -1102,6 +1124,7 @@
 
   function toNum(x){
     if(x === null || x === undefined) return 0;
+    if(typeof x === "number")return Number.isFinite(x)?x:0;
     const s = String(x).trim();
     if(!s) return 0;
     const cleaned = s.replace(/\s/g,'').replace(/\./g,'').replace(',', '.');
@@ -1231,33 +1254,26 @@
     return null;
   }
 
+  function areaNumber(v){
+    if(v===null||v===undefined||v==="")return 0;
+    const raw=String(v).trim().replace(/\s/g,"");
+    const n=typeof v==="number"?v:Number(raw.includes(",")?raw.replace(/\./g,"").replace(",","."):raw);
+    return Number.isFinite(n)?n:0;
+  }
   function getBrutAny(bb, report){
-    const v =
-      bb?.bbDetay?.alanBrut ??
-      bb?.bbDetay?.alan_brut ??
-      bb?.bbDetay?.brutAlan ??
-      bb?.bbDetay?.brut ??
-      bb?.alanBrut ??
-      bb?.alan_brut ??
-      bb?.alanBRUT ??
-      report?.bbDetay?.alanBrut ??
-      report?.bbDetay?.alan_brut ??
-      report?.tasinmazBrut ??
-      report?.tasinmaz_brut ??
-      report?.alanBrut ??
-      report?.alan_brut ??
-      0;
-
-    const fromObj = toNum(v);
-    if(fromObj > 0) return fromObj;
-
-    return toNum(val("resbrut","res_brut"));
+    const own = bb?.bbDetay?.alanBrut ?? bb?.bbDetay?.alan_brut ?? bb?.bbDetay?.brutAlan ?? bb?.bbDetay?.brut ??
+      bb?.alanBrut ?? bb?.alan_brut ?? bb?.alanBRUT;
+    const n=areaNumber(own);
+    if(n>0)return n;
+    // Legacy single-BB data may live on the report; never borrow another BB's area.
+    if((report?.bbDetayList?.length||1)!==1)return 0;
+    return areaNumber(report?.bbDetay?.alanBrut ?? report?.bbDetay?.alan_brut ?? report?.tasinmazBrut ??
+      report?.tasinmaz_brut ?? report?.alanBrut ?? report?.alan_brut ?? 0);
   }
 
   function setBrutToUI(report){
-    const bb = getActiveBB(report);
-    const brut = getBrutAny(bb, report);
-    if(brut > 0) setVal(brut, "resbrut","res_brut");
+    const brut=getBrutAny(getActiveBB(report),report);
+    setVal(brut>0?brut:"","resbrut","res_brut");
     return brut;
   }
 
@@ -1302,7 +1318,7 @@
     finalHesapla();
   };
 
-  function veriKontrol(report){
+  function veriKontrol(report,eksikBolumler=[]){
     const bar = el("durumCubugu");
     if(!bar) return;
 
@@ -1310,18 +1326,18 @@
     const count = pool.length;
     const check = val("inpuygulanan","inp_uygulanan");
 
-    if(count >= 1 && toNum(check) > 0){
+    if(count >= 1 && toNum(check) > 0 && !eksikBolumler.length){
       bar.textContent = "✅ ANALİZ PARAMETRELERİ TAMAMLANDI";
       bar.className = "status-bar status-complete";
     }else{
-      bar.textContent = "⚠️ EKSİK VERİ: " + (count === 0 ? "[Emsal Yok] " : "") + (!check ? "[Birim Fiyat Yok]" : "");
+      bar.textContent = "⚠️ EKSİK VERİ: " + (count === 0 ? "[Emsal Yok] " : "") + (!check ? "[Birim Fiyat Yok] " : "") + (eksikBolumler.length ? "[Eksik değerleme: "+eksikBolumler.join(", ")+"]" : "");
       bar.className = "status-bar status-incomplete";
     }
   }
 
   function hesapla(){
     const fiyat = toNum(val("f10")) || 0;
-    const alan  = toNum(val("f8")) || 1;
+    const alan  = areaNumber(val("f8")) || 1;
     const paz   = toNum(val("f14")) || 0;
     const sP    = toNum(val("f12")) || 0;
     const sM    = toNum(val("f13")) || 0;
@@ -1332,7 +1348,7 @@
 
   function emsalMetinUret(e){
   const f10Val = toNum(e.f10 || 0);
-  const f8Val  = toNum(e.f8 || 1) || 1;
+  const f8Val  = areaNumber(e.f8 || 1) || 1;
 
   const netSeref = toNum(e.f12 || 0) - toNum(e.f13 || 0);
   const shStr = netSeref !== 0 ? `, % ${netSeref} şerefiye` : "";
@@ -1359,8 +1375,48 @@
     return bb?.degerlemeOzet || bb?.degerleme || bb?.emsalOzet || null;
   }
 
-  function finalHesapla(){
-    const { report } = findReport();
+  function calculateBBValue(p,brut){
+    p=p||{};
+    const uyg=toNum(p.uyg??p.uygulananBirim??p.uygBirim);
+    const ilaveAlan=areaNumber(p.ilaveAlan??p.projeDisiAlan);
+    const ilaveBirim=toNum(p.ilaveBirim??p.projeDisiBirim);
+    const hasExtra=ilaveAlan>0;
+    if(!(brut>0&&uyg>0))return {error:"Yasal brüt alan ve uygulanan birim değer girilmelidir."};
+    if(ilaveAlan<0|| (hasExtra&&ilaveBirim<=0))return {error:"İlave alan ve birim değerini kontrol ediniz."};
+    const yasalTam=Math.round(uyg*brut);
+    const ilaveTam=hasExtra?Math.round(ilaveAlan*ilaveBirim):0;
+    const tam=yasalTam+ilaveTam;
+    const insaat=p.insaatAktif===true;
+    let eksik=0,yasalEksik=0, seviye=null;
+    const present=x=>x!==null&&x!==undefined&&String(x).trim()!=="";
+    if(insaat){
+      if(!present(p.insaatSeviye)||!present(p.eksikImlat))return {error:"İnşaat seviyesi ve toplam eksik imalat tutarı girilmelidir."};
+      seviye=areaNumber(p.insaatSeviye);eksik=toNum(p.eksikImlat);
+      if(seviye<0||seviye>100||eksik<0||eksik>tam)return {error:"İnşaat seviyesi %0–100 arasında, eksik imalat tutarı tamamlanmış değeri aşmayacak şekilde girilmelidir."};
+      if(hasExtra&&eksik>0&&!present(p.yasalEksikImlat))return {error:"Toplam eksik imalatın yasal alana ait kısmı girilmelidir."};
+      yasalEksik=hasExtra?(eksik===0?0:toNum(p.yasalEksikImlat)):eksik;
+      if(yasalEksik<0||yasalEksik>eksik||yasalEksik>yasalTam||eksik-yasalEksik>ilaveTam)return {error:"Eksik imalatın yasal ve ilave alana dağılımını kontrol ediniz."};
+    }
+    return {brut,uyg,ilaveAlan,ilaveBirim,hasExtra,insaat,seviye,eksik,yasalEksik,yasalTam,ilaveTam,tam,yasal:yasalTam-yasalEksik,mevcut:tam-eksik};
+  }
+  function valuationParagraph(v){
+    const money=n=>formatLira0(n)+" TL";
+    const area=n=>new Intl.NumberFormat("tr-TR",{maximumFractionDigits:2}).format(n)+" m²";
+    const legalCalc=area(v.brut)+" x "+money(v.uyg)+"/m² = "+money(v.yasalTam);
+    const extraCalc=area(v.ilaveAlan)+" x "+money(v.ilaveBirim)+"/m² = "+money(v.ilaveTam);
+    if(v.insaat){
+      let t="Değerleme konusu taşınmazın %100 tamamlanması varsayımıyla "+legalCalc;
+      if(v.hasExtra)t+=" yasal tamamlanmış değer, proje dışı ilave alan için "+extraCalc+" ilave değer olmak üzere toplam "+money(v.tam);
+      t+=" tamamlanmış değer bilgi amaçlı olarak hesaplanmıştır. Taşınmazın mevcut inşaat seviyesi %"+new Intl.NumberFormat("tr-TR").format(v.seviye)+" olup toplam eksik imalat tutarı "+money(v.eksik)+" olarak takdir edilmiştir. ";
+      if(v.hasExtra)return t+"Yasal alana ait eksik imalat tutarı "+money(v.yasalEksik)+" düşüldüğünde yasal durum değeri "+money(v.yasal)+", toplam eksik imalat düşüldüğünde mevcut durum değeri "+money(v.mevcut)+" olarak uygun görülmüştür.";
+      return t+"Eksik imalat tutarı düşüldüğünde taşınmazın yasal ve mevcut durum değeri "+money(v.mevcut)+" olarak uygun görülmüştür.";
+    }
+    if(v.hasExtra)return "Değerleme konusu taşınmaz için "+legalCalc+" yasal durum değeri, proje dışı ilave alan için "+extraCalc+" ilave değer olmak üzere mevcut durum değeri "+money(v.mevcut)+" olarak uygun görülmüştür.";
+    return "Değerleme konusu taşınmaz için "+legalCalc+" yasal ve mevcut durum değeri olarak uygun görülmüştür.";
+  }
+
+  function finalHesapla(explicitReport){
+    const report=explicitReport||findReport().report;
     const out = el("yorumMetni");
     if(!out) return;
 
@@ -1377,8 +1433,10 @@
 
     setBrutToUI(report);
 
-    const dusuk  = toNum(val("inpdusuk"));
-    const yuksek = toNum(val("inpyuksek"));
+    const pricing=report.bbDetayList.map((bb,idx)=>idx===activeBBIndex?getBBPricingFromUI():(getOzetForBB(bb)||{}));
+    const ranges=pricing.map(p=>[toNum(p.dusuk),toNum(p.yuksek)]).filter(([lo,hi])=>lo>0&&hi>=lo);
+    const dusuk=ranges.length?Math.min(...ranges.map(r=>r[0])):0;
+    const yuksek=ranges.length?Math.max(...ranges.map(r=>r[1])):0;
 
     let metin = `EMSAL BİLGİLERİ\n------------------------------------------\n`;
 
@@ -1387,7 +1445,7 @@
     }else{
       pool.forEach((e, i) => {
         const built = emsalMetinUret(e);
-        metin += `${i+1}) ${built.anaMetin}\n\n`;
+        metin += `${i+1}) ${built.anaMetin}\n          ${built.hesapSatiri}\n\n`;
       });
     }
        const beyanlar = Array.isArray(report.emsalBeyanlari)
@@ -1424,57 +1482,28 @@
 
     metin += `Yapılan analizler sonucunda konu mülkün tüm özellikleri ve bölge emlak komisyoncularından alınan bilgiler göz önünde bulundurulmuştur.\n\n`;
 
-    let toplamYasalDeger = 0;
-    let toplamMevcutDeger = 0;
-
-    report.bbDetayList.forEach((bb, idx)=>{
-      const baslik = bb.baslik || (idx+1)+". BB";
-      const oz = getOzetForBB(bb) || {};
-
-      const uyg = toNum(oz.uyg ?? oz.uygulananBirim ?? oz.uygBirim ?? val("inpuygulanan") ?? 0);
-      const ilaveAlan  = toNum(oz.ilaveAlan ?? oz.projeDisiAlan ?? val("inpprojedisi") ?? 0);
-      const ilaveBirim = toNum(oz.ilaveBirim ?? oz.projeDisiBirim ?? val("inpprojebirim") ?? 0);
-
-      const brut = getBrutAny(bb, report);
-
-      const yasalDeger  = Math.round(uyg * brut);
-      const ilaveDeger  = Math.round(ilaveAlan * ilaveBirim);
-      const tamamlanmisDeger = Math.round(yasalDeger + ilaveDeger);
-
-      const insaatMod = !!el("chkinsaat")?.checked;
-      const seviyePct = Math.max(0, Math.min(100, toNum(val("inpseviye")) || 0));
-      const eksikTL   = toNum(val("inpeksik")) || 0;
-
-      const mevcutDurumDeger = Math.round(tamamlanmisDeger - eksikTL);
-
-      toplamYasalDeger += yasalDeger;
-      toplamMevcutDeger += insaatMod ? mevcutDurumDeger : tamamlanmisDeger;
-
-      if(insaatMod){
-        metin += `${baslik}: Yapılan analizler sonucunda konu mülkün tüm özellikleri ve bölge emlak komisyoncularından alınan bilgiler göz önünde bulundurularak `;
-        metin += `taşınmaza %100 tamamlanması durumunda bilgi amaçlı olarak; ${formatLira(uyg)} TL/m² x ${brut} m² = ${formatLira(tamamlanmisDeger)} TL değer takdir edilmiştir. `;
-        metin += `Taşınmazın %${seviyePct} inşaat seviyesindeki durumu için (~${formatLira(eksikTL)} TL) eksik imalat tutarı hesaplanmış olup `;
-        metin += `mevcut durum değeri (~${formatLira(mevcutDurumDeger)} TL) olarak hesaplanmıştır.\n`;
+    let toplamYasalDeger=0, toplamMevcutDeger=0, ayrikDeger=false;
+    const eksikBolumler=[];
+    report.bbDetayList.forEach((bb,idx)=>{
+      const baslik=report.bbDetayList.length>1?(bb.baslik||(idx+1)+". BB")+": ":"";
+      const v=calculateBBValue(pricing[idx],getBrutAny(bb,report));
+      if(v.error){
+        metin+=baslik+"Değerleme bilgileri eksik: "+v.error+"\n";
+        eksikBolumler.push(bb.baslik||(idx+1)+". BB");
         return;
       }
-
-      if(ilaveAlan > 0 && ilaveBirim > 0){
-        metin += `${baslik}: Konu taşınmaza ${formatLira0(uyg)} TL/m² birim fiyatı üzerinden `;
-        metin += `${formatLira0(uyg)} TL/m² x ${brut} m² : ${formatLira0(yasalDeger)} TL yasal değer, `;
-        metin += `proje harici büyüme ile birlikte ${ilaveAlan} m² x ${formatLira0(ilaveBirim)} TL/m² : ${formatLira0(ilaveDeger)} TL ilave değer olmak üzere `;
-        metin += `toplam değer ${formatLira0(tamamlanmisDeger)} TL uygun görülmüştür.\n`;
-      }else{
-        metin += `${baslik}: Konu taşınmaza ${formatLira0(uyg)} TL/m² birim fiyatı üzerinden `;
-        metin += `${formatLira0(uyg)} TL/m² x ${brut} m² : ${formatLira0(yasalDeger)} TL yasal değer uygun görülmüştür.\n`;
-      }
+      toplamYasalDeger+=v.yasal;
+      toplamMevcutDeger+=v.mevcut;
+      ayrikDeger=ayrikDeger||v.hasExtra;
+      metin+=baslik+valuationParagraph(v)+"\n";
     });
-
-    if(toplamYasalDeger === toplamMevcutDeger){
-      metin += `\nSonuç olarak taşınmazın yasal ve mevcut durum değeri ${formatLira0(toplamYasalDeger)} TL olarak uygun görülmüştür.\n`;
+    if(eksikBolumler.length){
+      metin+="\nSonuç değerleri için eksik değerleme bilgileri tamamlanmalıdır ("+eksikBolumler.join(", ")+").\n";
+    }else if(!ayrikDeger&&toplamYasalDeger===toplamMevcutDeger){
+      metin+="\nSonuç olarak taşınmazın yasal ve mevcut durum değeri "+formatLira0(toplamYasalDeger)+" TL olarak uygun görülmüştür.\n";
     }else{
-      metin += `\nSonuç olarak taşınmazın yasal durum değeri ${formatLira0(toplamYasalDeger)} TL, mevcut durum değeri ise ${formatLira0(toplamMevcutDeger)} TL olarak uygun görülmüştür.\n`;
+      metin+="\nSonuç olarak taşınmazın yasal durum değeri "+formatLira0(toplamYasalDeger)+" TL, mevcut durum değeri ise "+formatLira0(toplamMevcutDeger)+" TL olarak uygun görülmüştür.\n";
     }
-
     metin += `\nEMSAL HESAP SATIRLARI\n------------------------------------------\n`;
     if(pool.length){
       pool.forEach((e, i) => {
@@ -1484,7 +1513,7 @@
     }
 
         out.innerText = metin;
-    veriKontrol(report);
+    veriKontrol(report,eksikBolumler);
     aiBeyanKayitlariniListele();
   }
 
@@ -1601,6 +1630,7 @@
     report.emsaller = pool;
     report.emsalHavuzu = pool;
 
+    saveActiveBBPricing(report);
     // Yeni emsali önce yerel rapora aktar ki analiz metni güncel listeyle oluşsun.
     upsertLocalReport(report);
     window.formuKapat();
@@ -1626,15 +1656,19 @@
     report.emsaller = pool;
     report.emsalHavuzu = pool;
 
-    saveReport(report);
+    saveActiveBBPricing(report);
+    upsertLocalReport(report);
     listele();
+    finalHesapla(report);
+    emsalFinalMetniniRaporaYaz(report);
+    await saveReport(report);
   };
 
   window.toggleInsaat = function(){
     const det = el("insaatdetay");
     const chk = el("chkinsaat");
     if(det && chk) det.classList.toggle("hidden", !chk.checked);
-    finalHesapla();
+    el("insaatYasalDetay")?.classList.toggle("hidden", !(chk?.checked&&areaNumber(val("inpprojedisi"))>0));
   };
 
   window.tumRaporuKaydet = async function(){
@@ -1644,8 +1678,8 @@
       return;
     }
 
-    saveActiveBBPricing();
-
+    saveActiveBBPricing(report);
+    finalHesapla(report);
     emsalFinalMetniniRaporaYaz(report);
 
     const savedOnline = await saveReport(report);
@@ -1665,11 +1699,12 @@
       dusuk:  toNum(val("inpdusuk")),
       yuksek: toNum(val("inpyuksek")),
       uyg:    toNum(val("inpuygulanan")),
-      ilaveAlan:  toNum(val("inpprojedisi")),
+      ilaveAlan:  areaNumber(val("inpprojedisi")),
       ilaveBirim: toNum(val("inpprojebirim")),
       insaatAktif: !!el("chkinsaat")?.checked,
-      insaatSeviye: toNum(val("inpseviye")),
-      eksikImlat: toNum(val("inpeksik"))
+      insaatSeviye: val("inpseviye").trim()===""?null:areaNumber(val("inpseviye")),
+      eksikImlat: val("inpeksik").trim()===""?null:toNum(val("inpeksik")),
+      yasalEksikImlat: val("inpeksikyasal").trim()===""?null:toNum(val("inpeksikyasal"))
     };
   }
 
@@ -1678,9 +1713,9 @@
 
     setVal(p.dusuk || "", "inpdusuk");
     setVal(p.yuksek || "", "inpyuksek");
-    setVal(p.uyg || "", "inpuygulanan");
-    setVal(p.ilaveAlan || "", "inpprojedisi");
-    setVal(p.ilaveBirim || "", "inpprojebirim");
+    setVal(p.uyg ?? p.uygulananBirim ?? p.uygBirim ?? "", "inpuygulanan");
+    setVal(p.ilaveAlan ?? p.projeDisiAlan ?? "", "inpprojedisi");
+    setVal(p.ilaveBirim ?? p.projeDisiBirim ?? "", "inpprojebirim");
 
     const dusukMask  = el("inpdusukmask");
     const yuksekMask = el("inpyuksekmask");
@@ -1689,34 +1724,34 @@
 
     if(dusukMask) dusukMask.value = p.dusuk ? new Intl.NumberFormat("tr-TR").format(p.dusuk) : "";
     if(yuksekMask) yuksekMask.value = p.yuksek ? new Intl.NumberFormat("tr-TR").format(p.yuksek) : "";
-    if(uygMask) uygMask.value = p.uyg ? new Intl.NumberFormat("tr-TR").format(p.uyg) : "";
-    if(ilaveBirimMask) ilaveBirimMask.value = p.ilaveBirim ? new Intl.NumberFormat("tr-TR").format(p.ilaveBirim) : "";
+    if(uygMask) uygMask.value = val("inpuygulanan") ? formatLira0(toNum(val("inpuygulanan"))) : "";
+    if(ilaveBirimMask) ilaveBirimMask.value = val("inpprojebirim") ? formatLira0(toNum(val("inpprojebirim"))) : "";
 
     const chk = el("chkinsaat");
     if(chk) chk.checked = !!p.insaatAktif;
 
-    setVal(p.insaatSeviye ?? 0, "inpseviye");
-    setVal(p.eksikImlat ?? "", "inpeksik");
+    setVal(p.insaatAktif?(p.insaatSeviye??""):"", "inpseviye");
+    setVal(p.insaatAktif?(p.eksikImlat??""):"", "inpeksik");
+    setVal(p.insaatAktif?(p.yasalEksikImlat??""):"", "inpeksikyasal");
 
     const eksikMask = el("inpeksikmask");
-    if(eksikMask) eksikMask.value = p.eksikImlat ? new Intl.NumberFormat("tr-TR").format(p.eksikImlat) : "";
+    if(eksikMask) eksikMask.value = val("inpeksik")!=="" ? formatLira0(toNum(val("inpeksik"))) : "";
+    const yasalEksikMask=el("inpeksikyasalmask");
+    if(yasalEksikMask)yasalEksikMask.value=val("inpeksikyasal")!==""?formatLira0(toNum(val("inpeksikyasal"))):"";
 
     toggleInsaat();
   }
 
-  function saveActiveBBPricing(){
-    const found = findReport();
-    const report = found.report;
+  function saveActiveBBPricing(explicitReport){
+    const report=explicitReport||findReport().report;
     if(!report) return;
 
     ensureBBList(report);
     const bb = getActiveBB(report);
     if(!bb) return;
 
-    bb.degerlemeOzet = bb.degerlemeOzet || {};
-    bb.degerlemeOzet = { ...bb.degerlemeOzet, ...getBBPricingFromUI() };
-
-    saveReport(report);
+    bb.degerlemeOzet = { ...(getOzetForBB(bb)||{}), ...getBBPricingFromUI() };
+    if(!explicitReport){finalHesapla(report);emsalFinalMetniniRaporaYaz(report);return saveReport(report);}
   }
 
   function loadActiveBBPricing(){
@@ -1727,7 +1762,7 @@
     const bb = getActiveBB(report);
     if(!bb) return;
 
-    applyBBPricingToUI(bb.degerlemeOzet || {});
+    applyBBPricingToUI(getOzetForBB(bb) || {});
   }
 
   (function(){
@@ -1808,7 +1843,7 @@
       const ids = [
         "inpdusukmask","inpyuksekmask","inpuygulananmask",
         "inpprojedisi","inpprojebirimmask",
-        "chkinsaat","inpseviye","inpeksikmask"
+        "chkinsaat","inpseviye","inpeksikmask","inpeksikyasalmask"
       ];
 
       ids.forEach(id=>{
@@ -1821,22 +1856,6 @@
 
     document.addEventListener("DOMContentLoaded", hookPricingAutosave);
 
-    const _oldSetActiveBB = window.setActiveBB;
-    if(typeof _oldSetActiveBB === "function"){
-      window.setActiveBB = function(idx){
-        try{
-          if(typeof saveActiveBBPricing === "function") saveActiveBBPricing();
-        }catch(e){}
-
-        const r = _oldSetActiveBB(idx);
-
-        try{
-          if(typeof loadActiveBBPricing === "function") loadActiveBBPricing();
-        }catch(e){}
-
-        return r;
-      };
-    }
   })();
 
   const RAPORANX_AI_SERVER = window.RAPORANX_AI_SERVER ||
