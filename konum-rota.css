@@ -1,0 +1,38 @@
+.rota-dialog{width:min(840px,calc(100% - 30px));max-height:90vh;overflow:auto;box-sizing:border-box;padding:22px;border:0;border-radius:18px;box-shadow:0 18px 55px #0004;color:#222}
+.rota-dialog::backdrop{background:#0009}
+.rota-dialog [hidden]{display:none!important}
+.rota-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rota-head h2{margin:0;color:#1a237e;font-size:1.4rem}
+.rota-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.rota-grid label,.rota-dialog label{font-size:13px;font-weight:700;display:block}
+.rota-dialog input,.rota-dialog textarea{margin:5px 0;width:100%}
+.rota-dialog details{background:#f0f2ff;padding:12px;border-radius:10px;margin:10px 0}
+.rota-dialog details summary{cursor:pointer;font-weight:700;color:#1a237e}
+.rota-dialog small{display:block;margin-top:8px;color:#555}
+.rota-button,.rota-secondary{border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer}
+.rota-button{background:#1a237e;color:white;margin-top:8px;width:100%}
+.rota-secondary{background:#eef0f9;color:#1a237e}
+.rota-secondary[aria-pressed=true]{background:#1a237e;color:white}
+.rota-button:disabled{opacity:.5;cursor:not-allowed}
+.rota-pick{display:flex;gap:6px;flex-wrap:wrap;align-content:center}
+.rota-pick label{width:100%}
+#rotaMap{height:340px;border-radius:12px;overflow:hidden;background:#e7e9ef}
+#rotaStatus{font-size:13px;color:#3949ab;line-height:1.5}
+#rotaDistance{display:block;margin:8px 0}
+.rota-dialog .rota-check{display:flex;align-items:center;gap:8px;margin:8px 0}
+.rota-dialog .rota-check input{width:auto}
+@media(max-width:560px){.rota-grid{grid-template-columns:1fr}.rota-dialog{padding:14px}#rotaMap{height:280px}.rota-head h2{font-size:1.1rem}}
+
+.rota-pin{border:2px solid white;border-radius:50%;background:#1a237e;color:#fff;text-align:center;line-height:26px;font-size:14px;font-weight:800;box-shadow:0 2px 5px #0007}
+#rotaMapLoad{margin:8px 0}
+
+.rota-map-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}
+.rota-map-toolbar [role=group]{display:flex;gap:5px}
+.rota-map-toolbar #rotaReset{border:1px solid #c4c9e1}
+
+.rota-map-toolbar{position:sticky;top:0;z-index:1100;background:#fff;padding:9px 0;border-bottom:1px solid #e2e5ee;box-shadow:0 4px 8px #0001}
+.rota-map-toolbar .rota-pick{display:flex;gap:5px}
+#rotaPickStatus{width:100%;margin:3px 0;font-size:13px;color:#1a237e;font-weight:600}
+#rotaMap{position:relative;isolation:isolate;z-index:0}
+.rota-pin-a{background:#1456af}.rota-pin-b{background:#c52222}
+.rota-picking,.rota-picking .leaflet-interactive{cursor:crosshair}
