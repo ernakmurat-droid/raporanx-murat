@@ -822,6 +822,52 @@
     .floor-actions{flex-wrap:wrap}
   }
 
+
+  /* Compact toolbar stays above the form instead of covering its lower controls. */
+  body{padding-bottom:18px}
+  .header{padding:8px 16px}
+  .kat-toolbar{max-width:1120px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .kat-toolbar h1{font-size:clamp(17px,2vw,23px);text-align:left;letter-spacing:.1px}
+  .kat-toolbar-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .kat-toolbar-actions .save-btn.module-save{min-height:36px;padding:7px 17px;font-size:13px;border-radius:8px;box-shadow:none;width:auto}
+  .kat-back-btn{min-height:36px;padding:7px 12px;border-radius:8px;background:#fff;color:#4a148c;border:1px solid transparent;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+  .container{margin:10px auto;padding:0 12px}
+  .floor-intro{padding:8px 12px;margin-bottom:8px}
+  .floor-intro h2{font-size:16px;margin-bottom:2px}
+  .floor-intro p{font-size:12px;line-height:1.35}
+  .floor-progress{margin-top:6px;gap:9px;font-size:12px}
+  .floor-progress strong{font-size:14px}
+  .floor-nav{margin-bottom:7px}
+  .floor-nav-label{margin-bottom:4px;font-size:13px}
+  #katSecim{gap:6px;padding-bottom:5px}
+  .floor-chip{min-height:48px;padding:5px 10px;min-width:100px}
+  .floor-chip[aria-current="true"]{padding:4px 9px}
+  .kat-header{padding:8px 12px}
+  .kat-adi{font-size:17px}
+  .kat-left{gap:3px}
+  .kat-mini .badge{padding:4px 8px}
+  .kat-content{padding:8px}
+  .section-card{padding:9px 10px;margin-bottom:8px}
+  .section-head{margin-bottom:3px}
+  .section-note{margin-bottom:5px;line-height:1.35}
+  .entry-row{padding:7px;gap:7px;margin-bottom:6px}
+  .entry-row input[type=number],.entry-row input[type=text],.entry-row select,.entry-row .btn-remove{min-height:38px;padding:7px 9px}
+  .ghost-add{padding:8px;min-height:34px;font-size:13px}
+  .logic-box{padding:7px 10px;margin-top:6px}
+  .floor-actions{margin-top:8px}
+  .floor-actions .approve-btn,.floor-prev{padding:10px}
+  .copy-result{padding:7px 12px;border:1px solid #b8dec7;border-radius:9px;color:#176a48;background:#edf7ee;font-size:13px;margin:0 0 7px}
+  .copy-result[hidden]{display:none}
+  @media(max-width:600px){
+    body{padding-bottom:14px}
+    .header{padding:8px 10px}
+    .kat-toolbar{flex-wrap:wrap;gap:6px}
+    .kat-toolbar h1{width:100%;text-align:center;font-size:18px}
+    .kat-toolbar-actions{width:100%;justify-content:center}
+    .kat-toolbar-actions .save-btn.module-save,.kat-back-btn{flex:1;max-width:180px}
+    .logic-inline-panel .apply-btn{width:100%;min-width:0;white-space:normal;height:auto;min-height:40px}
+  }
+
 </style>
   <link rel="stylesheet" href="/module-form.css">
 </head>
@@ -829,7 +875,13 @@
 <body oncontextmenu="return false;">
 
 <div class="header">
-  <h1>BİNA KAT DETAYLARI</h1>
+  <div class="kat-toolbar">
+    <h1>BİNA KAT DETAYLARI</h1>
+    <div class="kat-toolbar-actions">
+      <button type="button" class="save-btn module-save" onclick="tumunuKaydet()">Kaydet</button>
+      <button type="button" class="kat-back-btn" onclick="binaSayfasinaDon()">← Bina sayfasına dön</button>
+    </div>
+  </div>
 </div>
 
 <div class="container">
@@ -846,6 +898,7 @@
     <span class="floor-nav-label">Düzenlenecek katı seçin</span>
     <div id="katSecim"></div>
   </nav>
+  <div id="copyResult" class="copy-result" role="status" hidden></div>
   <div id="katListesi"></div>
 
   <details id="katPreview" class="preview-card">
@@ -856,17 +909,6 @@
     <button type="button" class="reset-btn" onclick="verileriSifirla()">Tüm kat verilerini sıfırla</button>
   </div>
 
-  <div class="footer">
-  <div class="bottom-actions">
-  <button class="save-btn module-save" onclick="tumunuKaydet()">
-    Kaydet
-  </button>
-
-  <button class="back-btn" onclick="binaSayfasinaDon()">
-    ← BİNA SAYFASINA DÖN
-  </button>
-</div>
-</div>
 </div>
 
 <script>
@@ -1061,6 +1103,7 @@
 
   let globalKatlar = [];
   let savedKatVerileri = {};
+  let kayitliKatSnapshot = null;
 
   auth.onAuthStateChanged((user) => {
     if (!user) {
@@ -1085,10 +1128,6 @@
 
     init();
   });
-
-  function binaSayfasinaDon(){
-    window.location.href = `bina.html?rid=${encodeURIComponent(rid)}`;
-  }
 
   function init() {
     const { r } = getLatestData();
@@ -1195,7 +1234,7 @@
         class="apply-btn"
         type="button"
         onclick="mantikUygula('${kat.id}', ${i})">
-        Kopyala
+        Kopyala ve ilerle
       </button>
 
     </div>
@@ -1204,7 +1243,7 @@
 
             <div class="floor-actions">
               <button type="button" class="floor-prev" ${i===0?'disabled':''} onclick="katOnceki('${kat.id}')">← Önceki kat</button>
-              <button type="button" onclick="katOnayla('${kat.id}')" class="approve-btn">${i===globalKatlar.length-1?'Rapor metnini görüntüle':'Sonraki kata geç →'}</button>
+              <button type="button" onclick="katOnayla('${kat.id}')" class="approve-btn">${i===globalKatlar.length-1?'Katı onayla ve metni gör':'Katı onayla ve sonraki kata geç →'}</button>
             </div>
           </div>
         `;
@@ -1219,6 +1258,11 @@
     renderPreview();
     const first = globalKatlar.find(k => analyzeKatData(k.id).status !== 'completed') || globalKatlar[0];
     if(first)katSec(first.id,false);
+    kayitliKatSnapshot=katSnapshot();
+  }
+
+  function katSnapshot(){
+    return JSON.stringify(globalKatlar.map(k=>[k.id,getKatData(k.id)]));
   }
 
   function katSec(id,scroll=true){
@@ -1508,6 +1552,10 @@ if (document.getElementById(`header-${katId}`)) {
   }
 
   function mantikUygula(kaynakId, kaynakIndex) {
+    if(globalKatlar[kaynakIndex]?.id!==kaynakId)return;
+    if(analyzeKatData(kaynakId).status==='partial'){
+      alert('Kopyalamadan önce bu kattaki eksik bağımsız bölüm satırlarını tamamlayın veya silin.');return;
+    }
     const kaynakData = getKatData(kaynakId);
 
     const validBB = kaynakData.bagimsizBolumler.filter(item => {
@@ -1549,8 +1597,20 @@ if (document.getElementById(`header-${katId}`)) {
       updateKatStatus(hKat.id);
     }
 
-    alert("Kopyalama işlemi başarıyla tamamlandı.");
     renderPreview();
+    // Kopyalama ve geçiş ayrı işlemlerdir; geçiş hiçbir katın satırlarını silmez.
+    const panel=document.getElementById('panel-'+kaynakId);
+    const target=document.getElementById('target-'+kaynakId);
+    const last=document.getElementById('last-'+kaynakId);
+    const check=document.querySelector('#kat-card-'+kaynakId+' .logic-main-check input');
+    if(check)check.checked=false;
+    panel.classList.add('hidden');target.value='';target.disabled=false;last.checked=false;
+    const next=globalKatlar[bitisIndex+1];
+    const message=document.getElementById('copyResult');
+    message.hidden=false;
+    message.textContent=targets.length+' kata bilgiler kopyalandı ('+targets[0].ad+' – '+targets[targets.length-1].ad+'). '+(next?next.ad+' açıldı.':'Son kata ulaşıldı. Rapor metnini kontrol edin.')+' Kaydet’e basmayı unutmayın.';
+    if(next)katSec(next.id);else{katSec(globalKatlar[bitisIndex].id,false);katMetniGoster();}
+
   }
 
   function katOnayla(id) {
@@ -1559,7 +1619,13 @@ if (document.getElementById(`header-${katId}`)) {
     if(analysis.status==='empty'&&!confirm('Bu katta henüz veri yok. Bilgi girmeden devam edilsin mi?'))return;
     const i=globalKatlar.findIndex(k=>k.id===id);
     if(i>=0&&i<globalKatlar.length-1)katSec(globalKatlar[i+1].id);
-    else {const preview=document.getElementById('katPreview');preview.open=true;preview.scrollIntoView({behavior:'smooth',block:'center'});}
+    else katMetniGoster();
+  }
+
+  function katMetniGoster(){
+    const preview=document.getElementById('katPreview');
+    preview.open=true;
+    preview.scrollIntoView({behavior:'smooth',block:'center'});
   }
 
   function escapeHtmlAttr(str){
@@ -1716,12 +1782,18 @@ if (document.getElementById(`header-${katId}`)) {
     r.modules.katDetayMetni = data.katDetayMetni;
 
     persist(arr, i, r);
+    kayitliKatSnapshot=katSnapshot();
+    const message=document.getElementById('copyResult');
+    message.hidden=true;
 
     alert("Kat bilgileri kaydedildi.");
   }
   function binaSayfasinaDon() {
-  window.location.href = `bina.html?rid=${encodeURIComponent(rid)}`;
-}
+    if(kayitliKatSnapshot!==null&&katSnapshot()!==kayitliKatSnapshot){
+      if(!confirm("Kaydedilmemiş kat değişiklikleri var. Bina sayfasına kaydetmeden dönmek istiyor musunuz?"))return;
+    }
+    window.location.href = `bina.html?rid=${encodeURIComponent(rid)}`;
+  }
 </script>
 
 </body>
