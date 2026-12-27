@@ -29,3 +29,10 @@
 .rota-map-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}
 .rota-map-toolbar [role=group]{display:flex;gap:5px}
 .rota-map-toolbar #rotaReset{border:1px solid #c4c9e1}
+
+.rota-map-toolbar{position:sticky;top:0;z-index:1100;background:#fff;padding:9px 0;border-bottom:1px solid #e2e5ee;box-shadow:0 4px 8px #0001}
+.rota-map-toolbar .rota-pick{display:flex;gap:5px}
+#rotaPickStatus{width:100%;margin:3px 0;font-size:13px;color:#1a237e;font-weight:600}
+#rotaMap{position:relative;isolation:isolate;z-index:0}
+.rota-pin-a{background:#1456af}.rota-pin-b{background:#c52222}
+.rota-picking,.rota-picking .leaflet-interactive{cursor:crosshair}
