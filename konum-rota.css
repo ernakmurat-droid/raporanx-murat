@@ -22,3 +22,6 @@
 .rota-dialog .rota-check{display:flex;align-items:center;gap:8px;margin:8px 0}
 .rota-dialog .rota-check input{width:auto}
 @media(max-width:560px){.rota-grid{grid-template-columns:1fr}.rota-dialog{padding:14px}#rotaMap{height:280px}.rota-head h2{font-size:1.1rem}}
+
+.rota-pin{border:2px solid white;border-radius:50%;background:#1a237e;color:#fff;text-align:center;line-height:26px;font-size:14px;font-weight:800;box-shadow:0 2px 5px #0007}
+#rotaMapLoad{margin:8px 0}
